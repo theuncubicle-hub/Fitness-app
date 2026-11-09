@@ -1,0 +1,342 @@
+import SwiftData
+import SwiftUI
+
+/// The workout in progress: log sets, rest between them, finish.
+struct ActiveWorkoutView: View {
+    @Bindable var workout: Workout
+    @Bindable var profile: UserProfile
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @Query(sort: \WeightEntry.date, order: .reverse) private var weights: [WeightEntry]
+    @Query private var custom: [CustomExercise]
+
+    @State private var showPicker = false
+    @State private var confirmFinish = false
+    @State private var confirmDiscard = false
+    @State private var infoFor: ExerciseInfo?
+    private let rest = RestTimer.shared
+    private let watch = WatchLink.shared
+
+    private var doneSets: Int { workout.completedSets.count }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    header
+                    ForEach(workout.orderedExercises) { exercise in
+                        ExerciseBlock(exercise: exercise,
+                                      info: ExerciseLibrary.shared.exercise(exercise.exerciseID, custom: custom),
+                                      metric: profile.usesMetric,
+                                      showInfo: { infoFor = $0 },
+                                      remove: { context.delete(exercise) })
+                    }
+                    Button { showPicker = true } label: {
+                        Label("Add exercises", systemImage: "plus").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.soft)
+                    Button("Discard workout", role: .destructive) { confirmDiscard = true }
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 8)
+                }
+                .padding(.horizontal, Metrics.gutter)
+                .padding(.bottom, rest.remaining == nil ? 40 : 140)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .screenBackground()
+            .safeAreaInset(edge: .bottom) {
+                RestTimerBar()
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { dismiss() } label: { Image(systemName: "chevron.down").fontWeight(.semibold) }
+                        .accessibilityLabel("Minimize")
+                }
+                ToolbarItem(placement: .principal) {
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                        Text(workout.duration.clock).font(.number(17).monospacedDigit())
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Finish") { confirmFinish = true }
+                        .fontWeight(.semibold)
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.capsule)
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    }
+                }
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showPicker) {
+                ExercisePickerView { ids in
+                    for id in ids { WorkoutActions.add(exerciseID: id, to: workout, in: context) }
+                }
+            }
+            .sheet(item: $infoFor) { e in
+                NavigationStack { ExerciseDetailView(exercise: e, metric: profile.usesMetric, showsHistory: true) }
+            }
+            .confirmationDialog(doneSets == 0 ? "No sets are checked off yet" : "Finish workout?",
+                                isPresented: $confirmFinish, titleVisibility: .visible) {
+                if doneSets > 0 {
+                    Button("Finish and save") { finish() }
+                } else {
+                    Button("Discard workout", role: .destructive) { discard() }
+                }
+                Button("Keep going", role: .cancel) {}
+            } message: {
+                Text(doneSets == 0 ? "Tap the check next to each set you complete." : "Sets that aren't checked off won't be saved.")
+            }
+            .confirmationDialog("Discard this workout?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button("Discard workout", role: .destructive) { discard() }
+            }
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("Workout name", text: $workout.name)
+                .font(.title2.weight(.bold))
+                .onSubmit { watch.send(title: workout.name) }
+            HStack(spacing: 22) {
+                StatValue(value: Units.weight(workout.volumeKg, metric: profile.usesMetric, decimals: 0), caption: "Volume")
+                StatValue(value: "\(doneSets)", caption: "Sets")
+                if watch.isConnected {
+                    StatValue(value: watch.metrics.heartRate > 0 ? watch.metrics.heartRate.whole : "--", caption: "♥ BPM")
+                    StatValue(value: watch.metrics.activeCalories.whole, caption: "Cal")
+                }
+            }
+            if watch.isConnected {
+                Label("Recording on Apple Watch", systemImage: "applewatch")
+                    .font(.caption.weight(.medium)).foregroundStyle(Color.positive)
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private func finish() {
+        WorkoutActions.finish(workout, bodyWeightKg: weights.first?.kg ?? profile.startWeightKg, in: context)
+        Haptics.success()
+        dismiss()
+    }
+
+    private func discard() {
+        dismiss()
+        WorkoutActions.discard(workout, in: context)
+    }
+}
+
+// MARK: - Exercise block
+
+struct ExerciseBlock: View {
+    @Bindable var exercise: WorkoutExercise
+    let info: ExerciseInfo?
+    let metric: Bool
+    var showInfo: (ExerciseInfo) -> Void
+    var remove: () -> Void
+    @Environment(\.modelContext) private var context
+    @State private var previous: [WorkoutSet] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Button { if let info { showInfo(info) } } label: {
+                    HStack(spacing: 12) {
+                        ExerciseThumb(exercise: info, size: 44)
+                        Text(exercise.name).font(.headline).foregroundStyle(Color.accentColor).lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+                .buttonStyle(.plain)
+                Spacer()
+                Menu {
+                    Menu("Rest timer: \(exercise.restSeconds == 0 ? "Off" : TimeInterval(exercise.restSeconds).clock)") {
+                        ForEach([0, 30, 45, 60, 90, 120, 150, 180, 240, 300], id: \.self) { s in
+                            Button(s == 0 ? "Off" : TimeInterval(s).clock) { exercise.restSeconds = s }
+                        }
+                    }
+                    Button("Remove exercise", systemImage: "trash", role: .destructive, action: remove)
+                } label: {
+                    Image(systemName: "ellipsis").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary).frame(width: 34, height: 34)
+                }
+            }
+
+            TextField("Notes", text: $exercise.notes, axis: .vertical)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+
+            VStack(spacing: 4) {
+                HStack(spacing: 6) {
+                    Text("SET").frame(width: 34)
+                    Text("PREVIOUS").frame(maxWidth: .infinity)
+                    Text(Units.weightUnit(metric: metric).uppercased()).frame(width: 72)
+                    Text("REPS").frame(width: 60)
+                    Image(systemName: "checkmark").frame(width: 40)
+                }
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+                ForEach(Array(exercise.orderedSets.enumerated()), id: \.element.persistentModelID) { index, set in
+                    SetRow(set: set, number: workingNumber(index), previous: index < previous.count ? previous[index] : nil,
+                           metric: metric, restSeconds: exercise.restSeconds,
+                           delete: { context.delete(set) })
+                }
+            }
+
+            Button {
+                WorkoutActions.addSet(to: exercise, in: context)
+                Haptics.tap()
+            } label: {
+                Label("Add set", systemImage: "plus").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 36)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .background(Color.cardRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .card(padding: 14)
+        .task { previous = WorkoutActions.previousSets(for: exercise.exerciseID, excluding: exercise.workout, in: context) }
+    }
+
+    /// Warm-ups don't count toward set numbers.
+    private func workingNumber(_ index: Int) -> String {
+        let sets = exercise.orderedSets
+        let set = sets[index]
+        if set.kind != .normal { return set.kind.short }
+        return "\(sets[...index].filter { $0.kind == .normal }.count)"
+    }
+}
+
+struct SetRow: View {
+    @Bindable var set: WorkoutSet
+    let number: String
+    let previous: WorkoutSet?
+    let metric: Bool
+    let restSeconds: Int
+    var delete: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Menu {
+                Picker("Set type", selection: Binding(get: { set.kind }, set: { set.kind = $0 })) {
+                    ForEach(SetKind.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                Button("Delete set", systemImage: "trash", role: .destructive, action: delete)
+            } label: {
+                Text(number)
+                    .font(.number(15, weight: .bold))
+                    .foregroundStyle(set.kind == .normal ? Color.primary : kindColor)
+                    .frame(width: 34, height: 36)
+            }
+
+            Button {
+                if let previous {
+                    set.weightKg = previous.weightKg
+                    set.reps = previous.reps
+                }
+            } label: {
+                Text(previous.map { "\(Units.liftValue($0.weightKg, metric: metric).clean) × \($0.reps)" } ?? "—")
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.plain)
+
+            DecimalField(placeholder: previous.map { Units.liftValue($0.weightKg, metric: metric).clean } ?? "0",
+                         value: Binding(get: { Units.liftValue(set.weightKg, metric: metric) },
+                                        set: { set.weightKg = Units.kg(from: $0, metric: metric) }),
+                         font: .number(16, weight: .semibold), alignment: .center)
+                .frame(width: 72, height: 36)
+                .background(fieldBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+            DecimalField(placeholder: previous.map { "\($0.reps)" } ?? "0",
+                         value: Binding(get: { Double(set.reps) }, set: { set.reps = max(0, Int($0)) }),
+                         font: .number(16, weight: .semibold), alignment: .center)
+                .frame(width: 60, height: 36)
+                .background(fieldBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+            Button(action: toggle) {
+                Image(systemName: "checkmark")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(set.isDone ? Color.white : Color.secondary)
+                    .frame(width: 40, height: 36)
+                    .background(set.isDone ? Color.positive : Color.cardRaised,
+                                in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(set.isDone ? "Mark set not done" : "Complete set")
+        }
+        .padding(.vertical, 2)
+        .background(set.isDone ? Color.positive.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .animation(.snappy(duration: 0.2), value: set.isDone)
+    }
+
+    private var fieldBackground: Color { set.isDone ? .clear : .cardRaised }
+
+    private var kindColor: Color {
+        switch set.kind {
+        case .warmup: return .orange
+        case .drop: return .purple
+        case .failure: return .red
+        case .normal: return .primary
+        }
+    }
+
+    private func toggle() {
+        // Empty fields take the "previous" values, like a placeholder.
+        if !set.isDone, let previous {
+            if set.weightKg == 0 { set.weightKg = previous.weightKg }
+            if set.reps == 0 { set.reps = previous.reps }
+        }
+        set.isDone.toggle()
+        set.completedAt = set.isDone ? Date() : nil
+        if set.isDone {
+            Haptics.success()
+            if restSeconds > 0 { RestTimer.shared.start(seconds: restSeconds) }
+        } else {
+            Haptics.tap()
+        }
+    }
+}
+
+// MARK: - Rest timer
+
+struct RestTimerBar: View {
+    private let rest = RestTimer.shared
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+            if let remaining = rest.remaining {
+                VStack(spacing: 10) {
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.accentColor.opacity(0.18))
+                            Capsule().fill(Color.accentColor).frame(width: geo.size.width * rest.progress)
+                        }
+                    }
+                    .frame(height: 5)
+                    HStack {
+                        Button("−15") { rest.adjust(by: -15) }.buttonStyle(.soft)
+                        Spacer()
+                        VStack(spacing: 0) {
+                            Text(remaining.clock).font(.number(26, weight: .bold).monospacedDigit())
+                            Text("Rest").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("+15") { rest.adjust(by: 15) }.buttonStyle(.soft)
+                        Button("Skip") { rest.stop() }.buttonStyle(.soft)
+                    }
+                }
+                .padding(14)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous))
+                .padding(.horizontal, 12)
+                .padding(.bottom, 4)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+    }
+}

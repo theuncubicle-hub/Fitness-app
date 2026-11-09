@@ -1,0 +1,105 @@
+# Builds the app, then Apple's cloud signing signs it during the upload.
+# The archive is signed "locally" (no certificate) only so the Apple Health
+# permission is carried into the final app.
+# Run it by hand: Actions tab → "Send to TestFlight" → Run workflow.
+#
+# Needs these repository secrets (Settings → Secrets and variables → Actions):
+#   APPLE_TEAM_ID   – your 10-character Team ID from developer.apple.com/account
+#   ASC_KEY_ID      – App Store Connect API key ID
+#   ASC_ISSUER_ID   – App Store Connect issuer ID
+#   ASC_KEY_P8      – the full text of the downloaded AuthKey_XXXX.p8 file
+name: Send to TestFlight
+
+on:
+  workflow_dispatch:
+
+jobs:
+  testflight:
+    runs-on: macos-15
+    timeout-minutes: 50
+    env:
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Check secrets are set
+        run: |
+          missing=0
+          for name in TEAM_ID ASC_KEY_ID ASC_ISSUER_ID; do
+            if [ -z "${!name}" ]; then echo "::error::Missing secret for $name"; missing=1; fi
+          done
+          exit $missing
+
+      - name: Restore food database
+        id: foods
+        uses: actions/cache@v4
+        with:
+          path: Balance/Resources/foods.json
+          key: foods-${{ hashFiles('ci/build_foods.py') }}
+
+      - name: Build food database (USDA)
+        if: steps.foods.outputs.cache-hit != 'true'
+        run: python3 ci/build_foods.py Balance/Resources/foods.json
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Save App Store Connect key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey.p8"
+
+      - name: Archive
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project Balance.xcodeproj \
+            -scheme Balance \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Balance.xcarchive" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="-" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            CODE_SIGNING_REQUIRED=NO \
+            2>&1 | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|BUILD|ARCHIVE" || true
+          if ! grep -q "ARCHIVE SUCCEEDED" "$RUNNER_TEMP/archive.log"; then
+            grep -E "error:|requires a provisioning profile|No profiles|Signing for" "$RUNNER_TEMP/archive.log" | sort -u | head -20 | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
+
+      - name: Check Apple Health permission is in the build
+        run: |
+          app="$RUNNER_TEMP/Balance.xcarchive/Products/Applications/Balance.app"
+          codesign -d --entitlements :- "$app" 2>/dev/null | grep -q healthkit \
+            && echo "::notice::Apple Health permission found" \
+            || { echo "::error::Apple Health permission missing from the build"; exit 1; }
+
+      - name: Upload to TestFlight
+        run: |
+          set -o pipefail
+          sed "s/TEAM_ID_PLACEHOLDER/$TEAM_ID/" ci/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Balance.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Remove key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

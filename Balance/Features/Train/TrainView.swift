@@ -1,0 +1,193 @@
+import SwiftData
+import SwiftUI
+
+struct TrainView: View {
+    @Bindable var profile: UserProfile
+    @Environment(\.modelContext) private var context
+    @Environment(WorkoutPresenter.self) private var presenter
+    @Query(sort: \Routine.createdAt) private var routines: [Routine]
+    @Query(filter: #Predicate<Workout> { $0.endedAt != nil }, sort: \Workout.startedAt, order: .reverse)
+    private var history: [Workout]
+    @Query(filter: #Predicate<Workout> { $0.endedAt == nil }) private var active: [Workout]
+    @Query private var customExercises: [CustomExercise]
+
+    @State private var editingRoutine: Routine?
+    @State private var showActiveAlert = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Button { start(nil) } label: {
+                        Label("Start empty workout", systemImage: "plus")
+                    }
+                    .buttonStyle(.primary)
+
+                    SectionTitle(title: "Routines", trailing: "New") { newRoutine() }
+
+                    if routines.isEmpty {
+                        EmptyStateView(symbol: "list.bullet.rectangle", title: "No routines yet",
+                                       message: "Save the workouts you repeat, like “Leg Day”, and start them with one tap.")
+                            .card()
+                    }
+                    ForEach(routines) { routine in
+                        RoutineCard(routine: routine, custom: customExercises,
+                                    start: { start(routine) },
+                                    edit: { editingRoutine = routine },
+                                    duplicate: { duplicate(routine) },
+                                    delete: { context.delete(routine) })
+                    }
+
+                    NavigationLink {
+                        ExerciseLibraryView(profile: profile)
+                    } label: {
+                        HStack {
+                            Label("Exercise library", systemImage: "books.vertical")
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        }
+                        .card(padding: 16)
+                    }
+                    .buttonStyle(.plain)
+
+                    if !history.isEmpty {
+                        SectionTitle(title: "History")
+                        ForEach(history.prefix(20)) { workout in
+                            NavigationLink { WorkoutDetailView(workout: workout, profile: profile) } label: {
+                                WorkoutSummaryRow(workout: workout, metric: profile.usesMetric)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(.horizontal, Metrics.gutter)
+                .padding(.bottom, 120)
+            }
+            .scrollIndicators(.hidden)
+            .screenBackground()
+            .navigationTitle("Train")
+            .sheet(item: $editingRoutine) { routine in
+                RoutineEditorView(routine: routine, profile: profile)
+            }
+            .alert("A workout is already running", isPresented: $showActiveAlert) {
+                Button("Open it") { presenter.isPresented = true }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Finish or discard it before starting another.")
+            }
+        }
+    }
+
+    private func start(_ routine: Routine?) {
+        guard active.isEmpty else { showActiveAlert = true; return }
+        WorkoutActions.start(routine: routine, in: context)
+        Haptics.success()
+        presenter.isPresented = true
+    }
+
+    private func newRoutine() {
+        let routine = Routine(name: "")
+        context.insert(routine)
+        editingRoutine = routine
+    }
+
+    private func duplicate(_ routine: Routine) {
+        let copy = Routine(name: routine.name + " copy")
+        context.insert(copy)
+        for item in routine.orderedItems {
+            let new = RoutineExercise(exerciseID: item.exerciseID, order: item.order, setCount: item.setCount,
+                                      targetReps: item.targetReps, restSeconds: item.restSeconds)
+            context.insert(new)
+            new.routine = copy
+        }
+    }
+}
+
+struct RoutineCard: View {
+    let routine: Routine
+    let custom: [CustomExercise]
+    var start: () -> Void
+    var edit: () -> Void
+    var duplicate: () -> Void
+    var delete: () -> Void
+    @State private var confirmDelete = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(routine.name.isEmpty ? "Untitled routine" : routine.name).font(.headline)
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Menu {
+                    Button("Edit", systemImage: "pencil", action: edit)
+                    Button("Duplicate", systemImage: "plus.square.on.square", action: duplicate)
+                    Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                } label: {
+                    Image(systemName: "ellipsis").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary).frame(width: 32, height: 32)
+                }
+            }
+            Text(exerciseNames)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+            Button(action: start) {
+                Text("Start routine").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.soft)
+        }
+        .card()
+        .contentShape(Rectangle())
+        .onTapGesture(perform: edit)
+        .confirmationDialog("Delete \(routine.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete routine", role: .destructive, action: delete)
+        }
+    }
+
+    private var exerciseNames: String {
+        let names = routine.orderedItems.compactMap { ExerciseLibrary.shared.exercise($0.exerciseID, custom: custom)?.name }
+        return names.isEmpty ? "No exercises yet" : names.joined(separator: ", ")
+    }
+
+    private var subtitle: String {
+        let count = routine.items.count
+        var text = "\(count) exercise\(count == 1 ? "" : "s")"
+        if let last = routine.lastPerformed {
+            text += " · last done \(last.formatted(.relative(presentation: .named)))"
+        }
+        return text
+    }
+}
+
+struct WorkoutSummaryRow: View {
+    let workout: Workout
+    let metric: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(spacing: 0) {
+                Text(workout.startedAt.formatted(.dateTime.month(.abbreviated))).font(.caption2.weight(.semibold)).foregroundStyle(Color.accentColor)
+                Text(workout.startedAt.formatted(.dateTime.day())).font(.number(18, weight: .bold))
+            }
+            .frame(width: 46, height: 46)
+            .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(workout.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(details).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+        .card(padding: 12)
+    }
+
+    private var details: String {
+        var parts = [workout.duration.shortDuration, "\(workout.completedSets.count) sets"]
+        if workout.volumeKg > 0 { parts.append(Units.weight(workout.volumeKg, metric: metric, decimals: 0)) }
+        if workout.activeCalories > 0 { parts.append("\(workout.activeCalories.whole) cal") }
+        return parts.joined(separator: " · ")
+    }
+}
