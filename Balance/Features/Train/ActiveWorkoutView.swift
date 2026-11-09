@@ -182,7 +182,7 @@ struct ExerciseBlock: View {
                 .foregroundStyle(.secondary)
 
                 ForEach(Array(exercise.orderedSets.enumerated()), id: \.element.persistentModelID) { index, set in
-                    SetRow(set: set, number: workingNumber(index), previous: index < previous.count ? previous[index] : nil,
+                    SetRow(item: set, number: workingNumber(index), previous: index < previous.count ? previous[index] : nil,
                            metric: metric, restSeconds: exercise.restSeconds,
                            delete: { context.delete(set) })
                 }
@@ -212,7 +212,7 @@ struct ExerciseBlock: View {
 }
 
 struct SetRow: View {
-    @Bindable var set: WorkoutSet
+    @Bindable var item: WorkoutSet
     let number: String
     let previous: WorkoutSet?
     let metric: Bool
@@ -222,21 +222,21 @@ struct SetRow: View {
     var body: some View {
         HStack(spacing: 6) {
             Menu {
-                Picker("Set type", selection: Binding(get: { set.kind }, set: { set.kind = $0 })) {
+                Picker("Set type", selection: Binding(get: { item.kind }, set: { item.kind = $0 })) {
                     ForEach(SetKind.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
                 Button("Delete set", systemImage: "trash", role: .destructive, action: delete)
             } label: {
                 Text(number)
                     .font(.number(15, weight: .bold))
-                    .foregroundStyle(set.kind == .normal ? Color.primary : kindColor)
+                    .foregroundStyle(item.kind == .normal ? Color.primary : kindColor)
                     .frame(width: 34, height: 36)
             }
 
             Button {
                 if let previous {
-                    set.weightKg = previous.weightKg
-                    set.reps = previous.reps
+                    item.weightKg = previous.weightKg
+                    item.reps = previous.reps
                 }
             } label: {
                 Text(previous.map { "\(Units.liftValue($0.weightKg, metric: metric).clean) × \($0.reps)" } ?? "—")
@@ -247,14 +247,14 @@ struct SetRow: View {
             .buttonStyle(.plain)
 
             DecimalField(placeholder: previous.map { Units.liftValue($0.weightKg, metric: metric).clean } ?? "0",
-                         value: Binding(get: { Units.liftValue(set.weightKg, metric: metric) },
-                                        set: { set.weightKg = Units.kg(from: $0, metric: metric) }),
+                         value: Binding(get: { Units.liftValue(item.weightKg, metric: metric) },
+                                        set: { item.weightKg = Units.kg(from: $0, metric: metric) }),
                          font: .number(16, weight: .semibold), alignment: .center)
                 .frame(width: 72, height: 36)
                 .background(fieldBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
 
             DecimalField(placeholder: previous.map { "\($0.reps)" } ?? "0",
-                         value: Binding(get: { Double(set.reps) }, set: { set.reps = max(0, Int($0)) }),
+                         value: Binding(get: { Double(item.reps) }, set: { item.reps = max(0, Int($0)) }),
                          font: .number(16, weight: .semibold), alignment: .center)
                 .frame(width: 60, height: 36)
                 .background(fieldBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -262,23 +262,23 @@ struct SetRow: View {
             Button(action: toggle) {
                 Image(systemName: "checkmark")
                     .font(.subheadline.weight(.bold))
-                    .foregroundStyle(set.isDone ? Color.white : Color.secondary)
+                    .foregroundStyle(item.isDone ? Color.white : Color.secondary)
                     .frame(width: 40, height: 36)
-                    .background(set.isDone ? Color.positive : Color.cardRaised,
+                    .background(item.isDone ? Color.positive : Color.cardRaised,
                                 in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(set.isDone ? "Mark set not done" : "Complete set")
+            .accessibilityLabel(item.isDone ? "Mark set not done" : "Complete set")
         }
         .padding(.vertical, 2)
-        .background(set.isDone ? Color.positive.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .animation(.snappy(duration: 0.2), value: set.isDone)
+        .background(item.isDone ? Color.positive.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .animation(.snappy(duration: 0.2), value: item.isDone)
     }
 
-    private var fieldBackground: Color { set.isDone ? .clear : .cardRaised }
+    private var fieldBackground: Color { item.isDone ? .clear : .cardRaised }
 
     private var kindColor: Color {
-        switch set.kind {
+        switch item.kind {
         case .warmup: return .orange
         case .drop: return .purple
         case .failure: return .red
@@ -288,13 +288,13 @@ struct SetRow: View {
 
     private func toggle() {
         // Empty fields take the "previous" values, like a placeholder.
-        if !set.isDone, let previous {
-            if set.weightKg == 0 { set.weightKg = previous.weightKg }
-            if set.reps == 0 { set.reps = previous.reps }
+        if !item.isDone, let previous {
+            if item.weightKg == 0 { item.weightKg = previous.weightKg }
+            if item.reps == 0 { item.reps = previous.reps }
         }
-        set.isDone.toggle()
-        set.completedAt = set.isDone ? Date() : nil
-        if set.isDone {
+        item.isDone.toggle()
+        item.completedAt = item.isDone ? Date() : nil
+        if item.isDone {
             Haptics.success()
             if restSeconds > 0 { RestTimer.shared.start(seconds: restSeconds) }
         } else {
