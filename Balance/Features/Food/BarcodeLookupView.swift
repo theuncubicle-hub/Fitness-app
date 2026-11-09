@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import Vision
 import VisionKit
 
 /// Scan a barcode, then look it up (her saved foods first, then Open Food Facts).

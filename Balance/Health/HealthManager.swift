@@ -116,7 +116,7 @@ final class HealthManager {
     func latestWeight() async -> (kg: Double, date: Date)? {
         guard isEnabled, isAvailable else { return nil }
         let descriptor = HKSampleQueryDescriptor(
-            predicates: [.quantitySample(type: HKQuantityType(.bodyMass))],
+            predicates: [.quantitySample(type: HKQuantityType(.bodyMass), predicate: nil)],
             sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)], limit: 1)
         guard let sample = try? await descriptor.result(for: store).first else { return nil }
         return (sample.quantity.doubleValue(for: .gramUnit(with: .kilo)), sample.endDate)

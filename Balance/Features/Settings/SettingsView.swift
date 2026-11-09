@@ -170,15 +170,15 @@ enum DataExport {
         let workouts = (try? context.fetch(FetchDescriptor<Workout>(sortBy: [SortDescriptor(\.startedAt)]))) ?? []
         let json: [String: Any] = [
             "exported": iso.string(from: Date()),
-            "food": foods.map { ["date": iso.string(from: $0.loggedAt), "meal": $0.mealRaw, "name": $0.name, "amount": $0.amountLabel,
-                                 "calories": $0.kcal, "protein_g": $0.protein, "carbs_g": $0.carbs, "fat_g": $0.fat] },
-            "weight": weights.map { ["date": iso.string(from: $0.date), "kg": $0.kg] },
-            "workouts": workouts.filter { !$0.isActive }.map { w in
+            "food": foods.map { e -> [String: Any] in ["date": iso.string(from: e.loggedAt), "meal": e.mealRaw, "name": e.name, "amount": e.amountLabel,
+                                 "calories": e.kcal, "protein_g": e.protein, "carbs_g": e.carbs, "fat_g": e.fat] },
+            "weight": weights.map { w -> [String: Any] in ["date": iso.string(from: w.date), "kg": w.kg] },
+            "workouts": workouts.filter { !$0.isActive }.map { w -> [String: Any] in
                 ["name": w.name, "start": iso.string(from: w.startedAt), "minutes": Int(w.duration / 60),
                  "calories": w.activeCalories,
-                 "exercises": w.orderedExercises.map { e in
-                     ["name": e.name, "sets": e.orderedSets.map { ["kg": $0.weightKg, "reps": $0.reps, "type": $0.kindRaw] }] as [String: Any]
-                 }] as [String: Any]
+                 "exercises": w.orderedExercises.map { e -> [String: Any] in
+                     ["name": e.name, "sets": e.orderedSets.map { s -> [String: Any] in ["kg": s.weightKg, "reps": s.reps, "type": s.kindRaw] }]
+                 }]
             },
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys]) else { return nil }
