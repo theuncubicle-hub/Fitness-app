@@ -126,7 +126,7 @@ struct CoachView: View {
 
     @ViewBuilder
     private var mealSection: some View {
-        let mealsLeft = Meal.allCases.filter { $0 != .snacks && !todayFood.contains(where: { e in e.meal == $0 }) }.count
+        let mealsLeft = Meal.allCases.filter { m in m != .snacks && !todayFood.contains(where: { e in e.meal == m }) }.count
         let result = NutritionCoach.suggestions(remainingKcal: Double(targets.calories) - eaten, proteinLeft: Double(targets.proteinG) - protein,
                                                 meal: Meal.now, mealsLeft: max(1, mealsLeft), assessment: profile.assessment)
         VStack(alignment: .leading, spacing: 10) {
