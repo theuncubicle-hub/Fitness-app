@@ -4,6 +4,11 @@ name: Build check
 
 on:
   push:
+    # Only build when app code changes, not for notes or helper scripts.
+    paths-ignore:
+      - '**.md'
+      - 'ci/testflight_status.py'
+      - '.github/workflows/testflight-status.yml'
   workflow_dispatch:
 
 concurrency:
