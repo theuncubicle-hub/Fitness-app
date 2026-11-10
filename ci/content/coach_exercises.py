@@ -245,6 +245,23 @@ ex("bent-over-barbell-row", "hPull", [["barbell"]], 3, "barbell", [0.3, 0.45], t
    why="Heavy upper-back strength.", setup="Bar on the floor or rack.", adjust="", position="Hinge to 45°, back flat.",
    breathing="Out as you pull.", mistakes=["Rounding your back", "Jerking the weight"], safety="Keep your back flat.",
    easier="Dumbbell rows.", progress="Add 5 lb (2.5 kg).")
+ex("back-flyes-with-bands", "hPull", [["bands"]], 1, "band", stab=2,
+   why="Strengthens your upper back and the backs of your shoulders using a band, for better posture.",
+   setup="Loop a band around something sturdy at chest height, like a post or a door anchor.",
+   adjust="Step back until the band has light tension with your arms straight out in front.",
+   position="Feet hip-width, arms straight in front at chest height, slight bend in the elbows.",
+   breathing="Breathe out as you open your arms; breathe in as you return.",
+   mistakes=["Shrugging your shoulders", "Arching your lower back", "Letting the band snap back"],
+   safety="Check the anchor is secure before each set.", easier="Step closer to the anchor or use a lighter band.",
+   progress="Step further back or use a heavier band when every set hits the top of your rep range.")
+ex("superman", "hPull", [[]], 1, "bodyweight", tags=["floorWork", "backStress"], stab=2,
+   why="Strengthens the muscles along your back with no equipment, which helps posture.",
+   setup="Lie face down on a mat.", adjust="",
+   position="Arms stretched out in front, legs straight, forehead resting down.",
+   breathing="Breathe out as you lift; breathe in as you lower.",
+   mistakes=["Cranking your neck up to look forward", "Lifting too high", "Holding your breath"],
+   safety="Lift only a few inches. Skip it if it pinches your lower back.", easier="Lift only your arms, or only your legs.",
+   progress="Hold each lift for 2–3 seconds.")
 ex("band-pull-apart", "rearDelt", [["bands"]], 1, "band", stab=2, role="accessory",
    why="Strengthens the small muscles at the back of your shoulders for better posture.",
    setup="Hold a light band in front of you at shoulder height.", adjust="Hands closer = harder.",

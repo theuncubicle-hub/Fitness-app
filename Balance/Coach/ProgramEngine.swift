@@ -141,7 +141,10 @@ enum ProgramEngine {
                 continue
             }
             for pattern in t.patterns {
-                guard let ex = pick(pattern, input: input, avoid: used) else { continue }
+                // If nothing fits this slot with her equipment, train a related movement instead.
+                let options = [pattern] + (fallbackPattern[pattern].map { [$0] } ?? [])
+                guard let ex = options.lazy.compactMap({ pick($0, input: input, avoid: used) }).first(where: { !used.contains($0.id) })
+                else { continue }
                 used.insert(ex.id)
                 items.append(makeItem(ex, input: input))
             }
@@ -155,6 +158,11 @@ enum ProgramEngine {
                             daysPerWeek: days, sessionMinutes: a.sessionMinutes, equipmentProfileID: profileID,
                             summary: summary(input, days: days, templates: templates), days: planDays)
     }
+
+    static let fallbackPattern: [Pattern: Pattern] = [
+        .vPush: .hPush, .vPull: .hPull, .hPull: .rearDelt, .kneeCurl: .hinge, .kneeExt: .lunge, .glute: .hinge,
+        .lateralDelt: .vPush, .rearDelt: .hPull, .biceps: .hPull, .triceps: .hPush, .lunge: .squat,
+    ]
 
     struct DayTemplate { let name: String; let focus: String; let patterns: [Pattern]; var kind = "strength" }
 

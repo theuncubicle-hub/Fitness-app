@@ -958,6 +958,65 @@
 "progress": "Add 5 lb (2.5 kg)."
 },
 {
+"id": "back-flyes-with-bands",
+"pattern": "hPull",
+"equip": [
+[
+"bands"
+]
+],
+"level": 1,
+"load": "band",
+"start": null,
+"tags": [],
+"stab": 2,
+"role": "compound",
+"next": null,
+"why": "Strengthens your upper back and the backs of your shoulders using a band, for better posture.",
+"setup": "Loop a band around something sturdy at chest height, like a post or a door anchor.",
+"adjust": "Step back until the band has light tension with your arms straight out in front.",
+"position": "Feet hip-width, arms straight in front at chest height, slight bend in the elbows.",
+"breathing": "Breathe out as you open your arms; breathe in as you return.",
+"mistakes": [
+"Shrugging your shoulders",
+"Arching your lower back",
+"Letting the band snap back"
+],
+"safety": "Check the anchor is secure before each set.",
+"easier": "Step closer to the anchor or use a lighter band.",
+"progress": "Step further back or use a heavier band when every set hits the top of your rep range."
+},
+{
+"id": "superman",
+"pattern": "hPull",
+"equip": [
+[]
+],
+"level": 1,
+"load": "bodyweight",
+"start": null,
+"tags": [
+"floorWork",
+"backStress"
+],
+"stab": 2,
+"role": "compound",
+"next": null,
+"why": "Strengthens the muscles along your back with no equipment, which helps posture.",
+"setup": "Lie face down on a mat.",
+"adjust": "",
+"position": "Arms stretched out in front, legs straight, forehead resting down.",
+"breathing": "Breathe out as you lift; breathe in as you lower.",
+"mistakes": [
+"Cranking your neck up to look forward",
+"Lifting too high",
+"Holding your breath"
+],
+"safety": "Lift only a few inches. Skip it if it pinches your lower back.",
+"easier": "Lift only your arms, or only your legs.",
+"progress": "Hold each lift for 2–3 seconds."
+},
+{
 "id": "band-pull-apart",
 "pattern": "rearDelt",
 "equip": [
