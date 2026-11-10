@@ -1,0 +1,482 @@
+import SwiftData
+import SwiftUI
+
+/// The fitness and health assessment. Builds her level, equipment profile and plan.
+struct AssessmentFlow: View {
+    @Bindable var profile: UserProfile
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @Query(sort: \EquipmentProfile.createdAt) private var equipmentProfiles: [EquipmentProfile]
+
+    @State private var a = Assessment()
+    @State private var step = 0
+    @State private var homeEquipment: Set<String> = []
+    @State private var gymEquipment: Set<String> = Set(EquipmentKind.fullGym.map(\.rawValue))
+    @State private var dumbbellMax: Double = 0
+    @State private var builtPlan: TrainingPlan?
+
+    private enum Step: Int, CaseIterable { case goal, experience, experience2, schedule, body, place, equipment, health, nutrition, result }
+    private var current: Step { Step(rawValue: step) ?? .goal }
+    private var showsGym: Bool { a.place == .gym || a.place == .both }
+    private var showsHome: Bool { a.place == .home || a.place == .both || a.place == .outdoors }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                ProgressView(value: Double(step), total: Double(Step.allCases.count - 1))
+                    .tint(Color.accentColor)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        content
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 24)
+                    .id(step)
+                    .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+                }
+                .scrollDismissesKeyboard(.interactively)
+                footer
+            }
+            .screenBackground()
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    if step > 0 && current != .result {
+                        Button { withAnimation(.snappy) { step -= 1 } } label: { Image(systemName: "chevron.left") }
+                    } else if current != .result {
+                        Button("Later") { dismiss() }
+                    }
+                }
+                if isOptional {
+                    ToolbarItem(placement: .topBarTrailing) { Button("Skip") { next() } }
+                }
+            }
+        }
+        .onAppear(perform: load)
+    }
+
+    private var isOptional: Bool { [.health, .nutrition].contains(current) }
+
+    @ViewBuilder private var content: some View {
+        switch current {
+        case .goal: goalStep
+        case .experience: experienceStep
+        case .experience2: experienceStep2
+        case .schedule: scheduleStep
+        case .body: bodyStep
+        case .place: placeStep
+        case .equipment: equipmentStep
+        case .health: healthStep
+        case .nutrition: nutritionStep
+        case .result: resultStep
+        }
+    }
+
+    private var footer: some View {
+        Button(current == .result ? "Let's go" : current == .nutrition ? "Build my plan" : "Continue") {
+            if current == .result { dismiss() } else { next() }
+        }
+        .buttonStyle(.primary)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 12)
+    }
+
+    private func next() {
+        Haptics.tap()
+        if current == .nutrition { finish() }
+        withAnimation(.snappy) { step = min(step + 1, Step.allCases.count - 1) }
+    }
+
+    // MARK: Steps
+
+    private func header(_ title: String, _ subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.title.weight(.bold))
+            Text(subtitle).foregroundStyle(.secondary)
+        }
+        .padding(.top, 4)
+    }
+
+    private var goalStep: some View {
+        Group {
+            header("What's your main goal?", "Pick the one that matters most right now.")
+            ForEach(PrimaryGoal.allCases) { g in
+                ChoiceRow(title: g.label, symbol: g.symbol, selected: a.goal == g) { a.goal = g }
+            }
+            Text("What kind of training do you enjoy?").font(.headline).padding(.top, 8)
+            ChipGrid(items: TrainingType.allCases, label: \.label, selected: a.trainingTypes) { t in a.trainingTypes.toggle(t) }
+        }
+    }
+
+    private var experienceStep: some View {
+        Group {
+            header("Your experience", "No wrong answers. This just tells us where to start.")
+            YesNoRow(title: "Have you ever followed a structured workout program?", value: $a.followedProgram)
+            YesNoRow(title: "Have you worked with a personal trainer?", value: $a.usedTrainer)
+            YesNoRow(title: "Have you done strength training (weights, machines or bands)?", value: $a.didStrengthTraining)
+            YesNoRow(title: "Do you know how to do basic exercises like squats and push-ups?", value: $a.knowsBasicExercises)
+            YesNoRow(title: "Have you used dumbbells, barbells, bands or machines?", value: $a.usedEquipment)
+            YesNoRow(title: "Have you tracked your workouts before?", value: $a.trackedWorkouts)
+        }
+    }
+
+    private var experienceStep2: some View {
+        Group {
+            header("A little more", "Almost there.")
+            PickerCard(title: "How comfortable are you using gym equipment?", options: Comfort.allCases, label: \.label, selection: $a.gymComfort)
+            PickerCard(title: "How long have you exercised consistently?", options: Consistency.allCases, label: \.label, selection: $a.consistency)
+            PickerCard(title: "When did you last exercise regularly?", options: LastActive.allCases, label: \.label, selection: $a.lastActive)
+            YesNoRow(title: "Do you know how to choose a starting weight?", value: $a.knowsStartingWeight)
+            YesNoRow(title: "Are you familiar with sets, reps, rest and progressive overload?", value: $a.knowsSetsReps)
+        }
+    }
+
+    private var scheduleStep: some View {
+        Group {
+            header("Your schedule", "Be realistic. Consistency beats intensity.")
+            StepperCard(title: "Days you exercise now", value: $a.currentDays, range: 0...7, unit: "days")
+            StepperCard(title: "Days you'd like to work out", value: $a.targetDays, range: 2...6, unit: "days")
+            PickerCard(title: "How long can you work out?", options: [20, 30, 45, 60, 75], label: { "\($0) min" }, selection: $a.sessionMinutes)
+            PickerCard(title: "Best time of day", options: PreferredTime.allCases, label: \.label, selection: $a.preferredTime)
+        }
+    }
+
+    private var bodyStep: some View {
+        Group {
+            header("How your body feels", "We'll steer around anything that doesn't feel good.")
+            PickerCard(title: "Squatting down and standing up", options: Ability.allCases, label: \.label, selection: $a.squat)
+            PickerCard(title: "Pushing (like a push-up or pushing a door)", options: Ability.allCases, label: \.label, selection: $a.push)
+            PickerCard(title: "Pulling (like rowing or opening a heavy door)", options: Ability.allCases, label: \.label, selection: $a.pull)
+            PickerCard(title: "Balancing on one leg", options: Ability.allCases, label: \.label, selection: $a.balance)
+            Toggle("I prefer low-impact exercise", isOn: $a.lowImpact).card()
+            Text("Any areas to go easy on?").font(.headline).padding(.top, 4)
+            ChipGrid(items: Limitation.allCases, label: \.label, selected: a.limitations) { a.limitations.toggle($0) }
+            Text("Movements you've been told to avoid").font(.headline).padding(.top, 4)
+            ChipGrid(items: AvoidMovement.allCases, label: \.label, selected: a.avoid) { a.avoid.toggle($0) }
+            TextField("Past injuries (optional)", text: $a.injuriesNote, axis: .vertical).card()
+            TextField("Exercises you dislike (optional)", text: $a.dislikedNote, axis: .vertical).card()
+        }
+    }
+
+    private var placeStep: some View {
+        Group {
+            header("Where do you work out?", "You can add more places later.")
+            ForEach(WorkoutPlace.allCases) { p in
+                ChoiceRow(title: p.label, symbol: p.symbol, selected: a.place == p) { a.place = p }
+            }
+        }
+    }
+
+    private var equipmentStep: some View {
+        Group {
+            header("Your equipment", "Pick what you have. Your workouts will only use these.")
+            if showsHome {
+                Text(a.place == .outdoors ? "What can you bring or use outside?" : "At home").font(.headline)
+                EquipmentPicker(selection: $homeEquipment)
+                if homeEquipment.contains(EquipmentKind.dumbbells.rawValue) || homeEquipment.contains(EquipmentKind.adjustableDumbbells.rawValue) {
+                    WeightInput(label: "Heaviest dumbbell", kg: $dumbbellMax, metric: profile.usesMetric).card()
+                }
+                if homeEquipment.isEmpty {
+                    Text("No equipment is fine. You'll get bodyweight workouts.").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            if showsGym {
+                Text("At the gym").font(.headline).padding(.top, 8)
+                Text("We've assumed a typical gym. Remove anything yours doesn't have.").font(.footnote).foregroundStyle(.secondary)
+                EquipmentPicker(selection: $gymEquipment)
+            }
+        }
+    }
+
+    private var healthStep: some View {
+        Group {
+            header("Health (optional)", "This stays on your phone and helps tailor your plan. Skip anything you'd rather not answer.")
+            if profile.sex == .female {
+                PickerCard(title: "Menopause stage", options: LifeStage.allCases, label: \.label, selection: $a.lifeStage)
+                Toggle("Pregnant or had a baby in the last year", isOn: $a.pregnantOrPostpartum).card()
+            }
+            Toggle("I want to focus on bone health", isOn: $a.boneHealth).card()
+            PickerCard(title: "Blood sugar", options: Metabolic.allCases, label: \.label, selection: $a.metabolic)
+            TextField("Exercise restrictions from your doctor (optional)", text: $a.doctorRestrictions, axis: .vertical).card()
+            Text("Balance gives general wellness guidance, not medical advice.").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var nutritionStep: some View {
+        Group {
+            header("How you eat (optional)", "For meal ideas, plans and grocery lists.")
+            PickerCard(title: "Eating style", options: DietPattern.allCases, label: \.label, selection: $a.diet)
+            Text("Allergies").font(.headline)
+            ChipGrid(items: Allergen.allCases, label: \.label, selected: a.allergies) { a.allergies.toggle($0) }
+            TextField("Foods you avoid, separated by commas", text: $a.avoidFoods).card()
+            PickerCard(title: "Meals a day", options: [2, 3, 4, 5], label: { "\($0)" }, selection: $a.mealsPerDay)
+            PickerCard(title: "Cooking", options: CookingStyle.allCases, label: \.label, selection: $a.cooking)
+            PickerCard(title: "Food budget", options: Budget.allCases, label: \.label, selection: $a.budget)
+            Toggle("Getting enough protein is hard for me", isOn: $a.proteinStruggle).card()
+        }
+    }
+
+    private var resultStep: some View {
+        Group {
+            header("You're all set", "Here's where you're starting.")
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("Your level").font(.subheadline).foregroundStyle(.secondary)
+                    Spacer()
+                    Menu {
+                        ForEach(ExperienceLevel.allCases) { l in
+                            Button(l.label) { a.level = l; a.levelOverridden = true; finish() }
+                        }
+                    } label: { Label("Change", systemImage: "slider.horizontal.3").font(.subheadline) }
+                }
+                Text(a.level.label).font(.title2.weight(.bold))
+                Text(a.level.detail).font(.subheadline)
+                ForEach(a.levelReasons, id: \.self) { r in
+                    Label(r, systemImage: "checkmark").font(.footnote).foregroundStyle(.secondary)
+                }
+                Text("Balance keeps checking your actual workouts and will suggest moving up when you're ready.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            .card()
+            if let plan = builtPlan {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(plan.name).font(.headline)
+                    Text(plan.summary).font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(plan.days) { day in
+                        HStack {
+                            Text(day.name).font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text(day.isActive ? day.focus : "\(day.items.count) exercises").font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .card()
+            }
+        }
+    }
+
+    // MARK: Data
+
+    private func load() {
+        if let existing = profile.assessment { a = existing }
+        else {
+            a.goal = profile.weeklyChangeKg < -0.01 ? .loseWeight : profile.weeklyChangeKg > 0.01 ? .buildMuscle : .generalHealth
+        }
+        if let home = equipmentProfiles.first(where: { $0.place == .home || $0.place == .outdoors }) {
+            homeEquipment = Set(home.equipment)
+            dumbbellMax = home.dumbbellMaxKg
+        }
+        if let gym = equipmentProfiles.first(where: { $0.place == .gym }) { gymEquipment = Set(gym.equipment) }
+    }
+
+    private func finish() {
+        if !a.levelOverridden { a.level = a.suggestedLevel }
+        a.completedAt = Date()
+        switch a.goal {
+        case .loseWeight: if profile.weeklyChangeKg >= -0.01 { profile.weeklyChangeKg = GoalDirection.lose.defaultChange }
+        case .buildMuscle: if profile.weeklyChangeKg <= 0.01 { profile.weeklyChangeKg = GoalDirection.gain.defaultChange }
+        case .maintain, .generalHealth, .eatingHabits, .endurance, .strength:
+            if profile.weeklyChangeKg > 0.01 && a.goal != .strength { profile.weeklyChangeKg = 0 }
+        }
+        profile.assessment = a
+        saveEquipment()
+        builtPlan = Coach.rebuildPlan(profile: profile, context: context)
+    }
+
+    private func saveEquipment() {
+        func upsert(place: WorkoutPlace, name: String, equipment: Set<String>, active: Bool) {
+            let existing = equipmentProfiles.first { $0.place == place || (place == .home && $0.place == .outdoors) }
+            let p = existing ?? EquipmentProfile(name: name, place: place.rawValue, equipment: [], isActive: active)
+            if existing == nil { context.insert(p) }
+            p.equipment = Array(equipment).sorted()
+            if place != .gym { p.dumbbellMaxKg = dumbbellMax; p.placeRaw = place.rawValue }
+            if active { p.activate(in: context) }
+        }
+        if showsHome { upsert(place: a.place == .outdoors ? .outdoors : .home, name: a.place == .outdoors ? "Outdoors" : "Home", equipment: homeEquipment, active: a.place != .gym) }
+        if showsGym { upsert(place: .gym, name: "Gym", equipment: gymEquipment, active: a.place == .gym) }
+        try? context.save()
+    }
+}
+
+// MARK: - Building blocks
+
+extension Set {
+    mutating func toggle(_ e: Element) {
+        if contains(e) { remove(e) } else { insert(e) }
+    }
+}
+
+struct ChoiceRow: View {
+    var title: String
+    var symbol: String
+    var selected: Bool
+    var action: () -> Void
+
+    var body: some View {
+        Button { Haptics.tap(); action() } label: {
+            HStack(spacing: 14) {
+                Image(systemName: symbol)
+                    .font(.headline)
+                    .foregroundStyle(selected ? Color.white : Color.accentColor)
+                    .frame(width: 40, height: 40)
+                    .background(selected ? Color.accentColor : Color.accentColor.opacity(0.12), in: Circle())
+                Text(title).font(.headline).foregroundStyle(.primary)
+                Spacer()
+                if selected { Image(systemName: "checkmark").fontWeight(.bold).foregroundStyle(Color.accentColor) }
+            }
+            .card(padding: 12)
+            .overlay(RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous)
+                .strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct YesNoRow: View {
+    var title: String
+    @Binding var value: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.subheadline.weight(.medium))
+            HStack(spacing: 8) {
+                choice("Yes", true)
+                choice("No", false)
+            }
+        }
+        .card(padding: 14)
+    }
+
+    private func choice(_ label: String, _ v: Bool) -> some View {
+        Button { Haptics.tap(); value = v } label: {
+            Text(label)
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 38)
+                .foregroundStyle(value == v ? Color.white : Color.primary)
+                .background(value == v ? Color.accentColor : Color.cardRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct PickerCard<T: Hashable>: View {
+    var title: String
+    var options: [T]
+    var label: (T) -> String
+    @Binding var selection: T
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.subheadline.weight(.medium))
+            FlowLayout(spacing: 8) {
+                ForEach(options, id: \.self) { o in
+                    Button { Haptics.tap(); selection = o } label: {
+                        Text(label(o))
+                            .font(.subheadline.weight(.medium))
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 36)
+                            .foregroundStyle(selection == o ? Color.white : Color.primary)
+                            .background(selection == o ? Color.accentColor : Color.cardRaised, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .card(padding: 14)
+    }
+}
+
+struct ChipGrid<T: Hashable>: View {
+    var items: [T]
+    var label: (T) -> String
+    var selected: Set<T>
+    var toggle: (T) -> Void
+
+    var body: some View {
+        FlowLayout(spacing: 8) {
+            ForEach(items, id: \.self) { item in
+                let on = selected.contains(item)
+                Button { Haptics.tap(); toggle(item) } label: {
+                    HStack(spacing: 4) {
+                        if on { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
+                        Text(label(item))
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 36)
+                    .foregroundStyle(on ? Color.white : Color.primary)
+                    .background(on ? Color.accentColor : Color.card, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+struct StepperCard: View {
+    var title: String
+    @Binding var value: Int
+    var range: ClosedRange<Int>
+    var unit: String
+
+    var body: some View {
+        HStack {
+            Text(title).font(.subheadline.weight(.medium))
+            Spacer()
+            Button { value = max(range.lowerBound, value - 1) } label: { Image(systemName: "minus").frame(width: 30, height: 30) }
+                .buttonStyle(.bordered).buttonBorderShape(.circle)
+            Text("\(value)").font(.number(18)).frame(minWidth: 28)
+            Button { value = min(range.upperBound, value + 1) } label: { Image(systemName: "plus").frame(width: 30, height: 30) }
+                .buttonStyle(.bordered).buttonBorderShape(.circle)
+        }
+        .card(padding: 14)
+    }
+}
+
+struct EquipmentPicker: View {
+    @Binding var selection: Set<String>
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(EquipmentKind.Group.allCases, id: \.self) { group in
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(group.rawValue).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    ChipGrid(items: EquipmentKind.allCases.filter { $0.group == group }.map(\.rawValue),
+                             label: { EquipmentKind(rawValue: $0)?.label ?? $0 },
+                             selected: selection) { selection.toggle($0) }
+                }
+            }
+        }
+    }
+}
+
+/// Wraps children onto new lines, like words in a paragraph.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 340
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, maxX: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x > 0 && x + s.width > width { x = 0; y += rowHeight + spacing; rowHeight = 0 }
+            x += s.width + spacing
+            maxX = max(maxX, x - spacing)
+            rowHeight = max(rowHeight, s.height)
+        }
+        return CGSize(width: proposal.width ?? maxX, height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + s.width > bounds.maxX { x = bounds.minX; y += rowHeight + spacing; rowHeight = 0 }
+            v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(s))
+            x += s.width + spacing
+            rowHeight = max(rowHeight, s.height)
+        }
+    }
+}

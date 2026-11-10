@@ -9,6 +9,8 @@ struct ExerciseDetailView: View {
     var showsHistory: Bool
     @Environment(\.modelContext) private var context
     @State private var sessions: [(date: Date, best: WorkoutSet, volume: Double)] = []
+    @Query private var profiles: [UserProfile]
+    @State private var chatTopic: ChatTopic?
 
     var body: some View {
         ScrollView {
@@ -26,6 +28,10 @@ struct ExerciseDetailView: View {
                         Chip(text: exercise.equipmentLabel)
                         if !exercise.level.isEmpty { Chip(text: exercise.level.capitalized) }
                     }
+                }
+
+                if let profile = profiles.first {
+                    ExerciseCoachSections(exercise: exercise, profile: profile, part: .before)
                 }
 
                 if showsHistory && !sessions.isEmpty { historySection }
@@ -46,12 +52,23 @@ struct ExerciseDetailView: View {
                     }
                     .card()
                 }
+
+                if let profile = profiles.first {
+                    ExerciseCoachSections(exercise: exercise, profile: profile, part: .after)
+                    Button { chatTopic = ChatTopic(question: nil, exercise: exercise) } label: {
+                        Label("Ask the coach about this exercise", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.soft)
+                }
             }
             .padding(Metrics.gutter)
         }
         .screenBackground()
         .navigationBarTitleDisplayMode(.inline)
         .task { if showsHistory { loadHistory() } }
+        .sheet(item: $chatTopic) { t in
+            if let profile = profiles.first { CoachChatView(profile: profile, focus: t.exercise, starter: t.question) }
+        }
     }
 
     private var historySection: some View {

@@ -64,6 +64,10 @@ final class UserProfile {
     var addExerciseCalories: Bool = true
     var healthEnabled: Bool = false
     var onboarded: Bool = false
+    /// Fitness assessment answers (JSON of `Assessment`), nil until she takes it.
+    var assessmentData: Data?
+    /// Macro targets from the coach (protein by body weight) instead of fixed percentages.
+    var useCoachMacros: Bool = true
 
     init() {}
 
@@ -246,6 +250,8 @@ final class Workout {
     var activeCalories: Double = 0
     var averageHeartRate: Double = 0
     var recordedByWatch: Bool = false
+    /// Set when the workout came from her plan.
+    var planDayID: String = ""
     @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.workout)
     var exercises: [WorkoutExercise] = []
 
@@ -265,6 +271,10 @@ final class WorkoutExercise {
     var order: Int = 0
     var restSeconds: Int = 90
     var notes: String = ""
+    /// Links back to the plan item so progress can update the plan.
+    var planItemID: String = ""
+    var repLow: Int = 0
+    var repHigh: Int = 0
     @Relationship(deleteRule: .cascade, inverse: \WorkoutSet.exercise)
     var sets: [WorkoutSet] = []
     var workout: Workout?
@@ -336,10 +346,43 @@ final class CustomExercise {
     }
 }
 
+/// A workout location and the equipment there (e.g. Home, Gym).
+@Model
+final class EquipmentProfile {
+    var id: UUID = UUID()
+    var name: String = "Home"
+    var placeRaw: String = "home"
+    var equipment: [String] = []
+    var dumbbellMinKg: Double = 0
+    var dumbbellMaxKg: Double = 0
+    var isActive: Bool = false
+    var createdAt: Date = Date()
+
+    init(name: String, place: String, equipment: [String], isActive: Bool) {
+        self.name = name
+        self.placeRaw = place
+        self.equipment = equipment
+        self.isActive = isActive
+    }
+}
+
+/// Small JSON documents (training plan, meal plan, coach notes).
+@Model
+final class StoredDoc {
+    @Attribute(.unique) var key: String = ""
+    var data: Data = Data()
+    var updatedAt: Date = Date()
+
+    init(key: String, data: Data) {
+        self.key = key
+        self.data = data
+    }
+}
+
 enum AppSchema {
     static let models: [any PersistentModel.Type] = [
         UserProfile.self, FoodItem.self, FoodEntry.self, WeightEntry.self,
         Routine.self, RoutineExercise.self, Workout.self, WorkoutExercise.self, WorkoutSet.self,
-        CustomExercise.self,
+        CustomExercise.self, EquipmentProfile.self, StoredDoc.self,
     ]
 }

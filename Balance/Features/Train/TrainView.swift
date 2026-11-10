@@ -13,15 +13,42 @@ struct TrainView: View {
 
     @State private var editingRoutine: Routine?
     @State private var showActiveAlert = false
+    @State private var planDay: PlanDay?
+    @State private var showAssessment = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    PlanReader { plan in
+                        if let plan {
+                            ProgramCard(plan: plan, profile: profile) { planDay = $0 }
+                        } else {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Get a plan made for you").font(.headline)
+                                Text("Answer a few questions and Balance builds workouts for your level, goal and equipment, with starting weights.")
+                                    .font(.subheadline).foregroundStyle(.secondary)
+                                Button("Build my plan") { showAssessment = true }.buttonStyle(.soft)
+                            }
+                            .card()
+                        }
+                    }
+
                     Button { start(nil) } label: {
                         Label("Start empty workout", systemImage: "plus")
                     }
                     .buttonStyle(.primary)
+
+                    NavigationLink { FlexibilityView(profile: profile) } label: {
+                        HStack {
+                            Label("Stretch and yoga", systemImage: "figure.yoga")
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        }
+                        .card(padding: 16)
+                    }
+                    .buttonStyle(.plain)
 
                     SectionTitle(title: "Routines", trailing: "New") { newRoutine() }
 
@@ -70,6 +97,8 @@ struct TrainView: View {
             .sheet(item: $editingRoutine) { routine in
                 RoutineEditorView(routine: routine, profile: profile)
             }
+            .navigationDestination(item: $planDay) { day in PlanDayView(day: day, profile: profile) }
+            .fullScreenCover(isPresented: $showAssessment) { AssessmentFlow(profile: profile) }
             .alert("A workout is already running", isPresented: $showActiveAlert) {
                 Button("Open it") { presenter.isPresented = true }
                 Button("Cancel", role: .cancel) {}

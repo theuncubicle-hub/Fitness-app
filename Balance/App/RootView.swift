@@ -35,12 +35,25 @@ struct RootView: View {
     }
 }
 
-enum AppTab: Hashable { case today, train, progress, me }
+enum AppTab: Hashable { case today, train, coach, progress, me }
 
 /// Shared state for the workout in progress.
 @Observable
 final class WorkoutPresenter {
     var isPresented = false
+    /// Set when a workout finishes; shown once the workout sheet closes.
+    var pendingSummary: WorkoutSummary?
+    var summary: WorkoutSummary?
+}
+
+struct WorkoutSummary: Identifiable {
+    let id = UUID()
+    let name: String
+    let duration: TimeInterval
+    let sets: Int
+    let volumeKg: Double
+    let planDayID: String
+    let notes: [CoachNote]
 }
 
 struct MainTabs: View {
@@ -50,6 +63,8 @@ struct MainTabs: View {
     private var activeWorkouts: [Workout]
     @State private var tab: AppTab = .today
     @State private var presenter = WorkoutPresenter()
+    @State private var showAssessment = false
+    @AppStorage("assessmentPrompted") private var assessmentPrompted = false
     private let watch = WatchLink.shared
 
     var body: some View {
@@ -60,6 +75,9 @@ struct MainTabs: View {
             TrainView(profile: profile)
                 .tabItem { Label("Train", systemImage: "dumbbell") }
                 .tag(AppTab.train)
+            CoachView(profile: profile)
+                .tabItem { Label("Coach", systemImage: "sparkles") }
+                .tag(AppTab.coach)
             ProgressScreen(profile: profile)
                 .tabItem { Label("Progress", systemImage: "chart.line.uptrend.xyaxis") }
                 .tag(AppTab.progress)
@@ -76,10 +94,28 @@ struct MainTabs: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .sheet(isPresented: $presenter.isPresented) {
+        .sheet(isPresented: $presenter.isPresented, onDismiss: {
+            if let s = presenter.pendingSummary {
+                presenter.pendingSummary = nil
+                presenter.summary = s
+            }
+        }) {
             if let workout = activeWorkouts.first {
                 ActiveWorkoutView(workout: workout, profile: profile)
+                    .environment(presenter)
                     .interactiveDismissDisabled(false)
+            }
+        }
+        .sheet(item: $presenter.summary) { s in
+            WorkoutDoneView(summary: s, profile: profile)
+                .environment(presenter)
+                .presentationDetents([.medium, .large])
+        }
+        .fullScreenCover(isPresented: $showAssessment) { AssessmentFlow(profile: profile) }
+        .onAppear {
+            if profile.assessment == nil && !assessmentPrompted {
+                assessmentPrompted = true
+                showAssessment = true
             }
         }
         .onChange(of: watch.watchStartedWorkout) { _, started in

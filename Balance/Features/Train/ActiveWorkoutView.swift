@@ -14,6 +14,8 @@ struct ActiveWorkoutView: View {
     @State private var confirmFinish = false
     @State private var confirmDiscard = false
     @State private var infoFor: ExerciseInfo?
+    @State private var chatTopic: ChatTopic?
+    @Environment(WorkoutPresenter.self) private var presenter
     private let rest = RestTimer.shared
     private let watch = WatchLink.shared
 
@@ -29,6 +31,7 @@ struct ActiveWorkoutView: View {
                                       info: ExerciseLibrary.shared.exercise(exercise.exerciseID, custom: custom),
                                       metric: profile.usesMetric,
                                       showInfo: { infoFor = $0 },
+                                      askCoach: { chatTopic = ChatTopic(question: nil, exercise: $0) },
                                       remove: { context.delete(exercise) })
                     }
                     Button { showPicker = true } label: {
@@ -80,6 +83,9 @@ struct ActiveWorkoutView: View {
             .sheet(item: $infoFor) { e in
                 NavigationStack { ExerciseDetailView(exercise: e, metric: profile.usesMetric, showsHistory: true) }
             }
+            .sheet(item: $chatTopic) { t in
+                CoachChatView(profile: profile, focus: t.exercise, starter: t.question)
+            }
             .confirmationDialog(doneSets == 0 ? "No sets are checked off yet" : "Finish workout?",
                                 isPresented: $confirmFinish, titleVisibility: .visible) {
                 if doneSets > 0 {
@@ -120,6 +126,10 @@ struct ActiveWorkoutView: View {
 
     private func finish() {
         WorkoutActions.finish(workout, bodyWeightKg: weights.first?.kg ?? profile.startWeightKg, in: context)
+        let notes = Coach.learn(from: workout, profile: profile, context: context)
+        presenter.pendingSummary = WorkoutSummary(name: workout.name, duration: workout.duration,
+                                                  sets: workout.completedSets.count, volumeKg: workout.volumeKg,
+                                                  planDayID: workout.planDayID, notes: notes)
         Haptics.success()
         dismiss()
     }
@@ -137,9 +147,16 @@ struct ExerciseBlock: View {
     let info: ExerciseInfo?
     let metric: Bool
     var showInfo: (ExerciseInfo) -> Void
+    var askCoach: (ExerciseInfo) -> Void = { _ in }
     var remove: () -> Void
     @Environment(\.modelContext) private var context
     @State private var previous: [WorkoutSet] = []
+
+    private var targetText: String? {
+        guard exercise.repHigh > 0 else { return nil }
+        let timed = CoachLibrary.shared.exercise(exercise.exerciseID)?.isTimed == true
+        return "Target: \(exercise.repLow)–\(exercise.repHigh) \(timed ? "seconds" : "reps") per set"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -154,6 +171,10 @@ struct ExerciseBlock: View {
                 .buttonStyle(.plain)
                 Spacer()
                 Menu {
+                    if let info {
+                        Button("How to do it", systemImage: "questionmark.circle") { showInfo(info) }
+                        Button("Ask the coach", systemImage: "bubble.left.and.bubble.right") { askCoach(info) }
+                    }
                     Menu("Rest timer: \(exercise.restSeconds == 0 ? "Off" : TimeInterval(exercise.restSeconds).clock)") {
                         ForEach([0, 30, 45, 60, 90, 120, 150, 180, 240, 300], id: \.self) { s in
                             Button(s == 0 ? "Off" : TimeInterval(s).clock) { exercise.restSeconds = s }
@@ -164,6 +185,10 @@ struct ExerciseBlock: View {
                     Image(systemName: "ellipsis").font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary).frame(width: 34, height: 34)
                 }
+            }
+
+            if let targetText {
+                Label(targetText, systemImage: "target").font(.footnote.weight(.medium)).foregroundStyle(Color.accentColor)
             }
 
             TextField("Notes", text: $exercise.notes, axis: .vertical)

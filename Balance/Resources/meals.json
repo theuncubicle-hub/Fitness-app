@@ -1,0 +1,1627 @@
+[
+{
+"id": "yogurt-bowl",
+"name": "Greek yogurt berry bowl",
+"types": [
+"breakfast",
+"snack"
+],
+"diet": "vegetarian",
+"contains": [
+"dairy",
+"nuts"
+],
+"kcal": 330,
+"protein": 27,
+"carbs": 34,
+"fat": 10,
+"fiber": 6,
+"minutes": 5,
+"budget": true,
+"ing": [
+{
+"n": "Nonfat plain Greek yogurt",
+"q": 1,
+"u": "cup",
+"a": "dairy"
+},
+{
+"n": "Mixed berries",
+"q": 0.75,
+"u": "cup",
+"a": "produce"
+},
+{
+"n": "Granola",
+"q": 0.25,
+"u": "cup",
+"a": "pantry"
+},
+{
+"n": "Almonds, sliced",
+"q": 1,
+"u": "tbsp",
+"a": "pantry"
+}
+],
+"steps": [
+"Spoon yogurt into a bowl.",
+"Top with berries, granola and almonds."
+]
+},
+{
+"id": "veggie-egg-scramble",
+"name": "Veggie egg scramble with toast",
+"types": [
+"breakfast"
+],
+"diet": "vegetarian",
+"contains": [
+"eggs",
+"gluten"
+],
+"kcal": 380,
+"protein": 24,
+"carbs": 30,
+"fat": 17,
+"fiber": 6,
+"minutes": 12,
+"budget": true,
+"ing": [
+{
+"n": "Eggs",
+"q": 3,
+"u": "whole",
+"a": "dairy"
+},
+{
+"n": "Spinach",
+"q": 1,
+"u": "cup",
+"a": "produce"
+},
+{
+"n": "Bell pepper",
+"q": 0.5,
+"u": "whole",
+"a": "produce"
+},
+{
+"n": "Whole-wheat bread",
+"q": 1,
+"u": "slice",
+"a": "bakery"
+}
+],
+"steps": [
+"Sauté chopped pepper and spinach in a nonstick pan.",
+"Add beaten eggs and stir until set.",
+"Serve with toast."
+]
+},
+{
+"id": "egg-white-wrap",
+"name": "Egg white breakfast wrap",
+"types": [
+"breakfast"
+],
+"diet": "vegetarian",
+"contains": [
+"eggs",
+"gluten",
+"dairy"
+],
+"kcal": 320,
+"protein": 28,
+"carbs": 30,
+"fat": 9,
+"fiber": 4,
+"minutes": 10,
+"budget": true,
+"ing": [
+{
+"n": "Liquid egg whites",
+"q": 0.75,
+"u": "cup",
+"a": "dairy"
+},
+{
+"n": "Whole-wheat tortilla",
+"q": 1,
+"u": "whole",
+"a": "bakery"
+},
+{
+"n": "Shredded cheese",
+"q": 2,
+"u": "tbsp",
+"a": "dairy"
+},
+{
+"n": "Salsa",
+"q": 2,
+"u": "tbsp",
+"a": "pantry"
+},
+{
+"n": "Spinach",
+"q": 0.5,
+"u": "cup",
+"a": "produce"
+}
+],
+"steps": [
+"Cook egg whites with spinach.",
+"Fill the tortilla with eggs, cheese and salsa; roll up."
+]
+},
+{
+"id": "protein-oats",
+"name": "Protein overnight oats",
+"types": [
+"breakfast"
+],
+"diet": "vegetarian",
+"contains": [
+"dairy"
+],
+"kcal": 410,
+"protein": 30,
+"carbs": 52,
+"fat": 9,
+"fiber": 8,
+"minutes": 5,
+"budget": true,
+"ing": [
+{
+"n": "Rolled oats",
+"q": 0.5,
+"u": "cup",
+"a": "pantry"
+},
+{
+"n": "Protein powder",
+"q": 1,
+"u": "scoop",
+"a": "pantry"
+},
+{
+"n": "Milk or soy milk",
+"q": 0.75,
+"u": "cup",
+"a": "dairy"
+},
+{
+"n": "Chia seeds",
+"q": 1,
+"u": "tbsp",
+"a": "pantry"
+},
+{
+"n": "Banana",
+"q": 0.5,
+"u": "whole",
+"a": "produce"
+}
+],
+"steps": [
+"Stir oats, protein powder, milk and chia in a jar.",
+"Refrigerate overnight; top with banana."
+]
+},
+{
+"id": "tofu-scramble",
+"name": "Tofu scramble with potatoes",
+"types": [
+"breakfast",
+"lunch"
+],
+"diet": "vegan",
+"contains": [
+"soy"
+],
+"kcal": 390,
+"protein": 24,
+"carbs": 36,
+"fat": 16,
+"fiber": 7,
+"minutes": 15,
+"budget": true,
+"ing": [
+{
+"n": "Firm tofu",
+"q": 6,
+"u": "oz",
+"a": "protein"
+},
+{
+"n": "Potato",
+"q": 1,
+"u": "small",
+"a": "produce"
+},
+{
+"n": "Spinach",
+"q": 1,
+"u": "cup",
+"a": "produce"
+},
+{
+"n": "Turmeric",
+"q": 0.25,
+"u": "tsp",
+"a": "pantry"
+},
+{
+"n": "Olive oil",
+"q": 1,
+"u": "tsp",
+"a": "pantry"
+}
+],
+"steps": [
+"Microwave diced potato 3–4 minutes.",
+"Crumble tofu into an oiled pan with turmeric, potato and spinach.",
+"Cook until hot and lightly browned."
+]
+},
+{
+"id": "cottage-cheese-fruit",
+"name": "Cottage cheese and fruit",
+"types": [
+"breakfast",
+"snack"
+],
+"diet": "vegetarian",
+"contains": [
+"dairy"
+],
+"kcal": 230,
+"protein": 25,
+"carbs": 24,
+"fat": 3,
+"fiber": 3,
+"minutes": 3,
+"budget": true,
+"ing": [
+{
+"n": "Low-fat cottage cheese",
+"q": 1,
+"u": "cup",
+"a": "dairy"
+},
+{
+"n": "Pineapple or peaches",
+"q": 0.5,
+"u": "cup",
+"a": "produce"
+}
+],
+"steps": [
+"Top cottage cheese with fruit."
+]
+},
+{
+"id": "pb-banana-toast",
+"name": "Peanut butter banana toast",
+"types": [
+"breakfast",
+"snack"
+],
+"diet": "vegan",
+"contains": [
+"gluten",
+"nuts"
+],
+"kcal": 360,
+"protein": 13,
+"carbs": 46,
+"fat": 15,
+"fiber": 7,
+"minutes": 5,
+"budget": true,
+"ing": [
+{
+"n": "Whole-wheat bread",
+"q": 2,
+"u": "slice",
+"a": "bakery"
+},
+{
+"n": "Peanut butter",
+"q": 1.5,
+"u": "tbsp",
+"a": "pantry"
+},
+{
+"n": "Banana",
+"q": 1,
+"u": "whole",
+"a": "produce"
+}
+],
+"steps": [
+"Toast bread, spread peanut butter and top with sliced banana."
+]
+},
+{
+"id": "smoothie",
+"name": "Berry protein smoothie",
+"types": [
+"breakfast",
+"snack"
+],
+"diet": "vegetarian",
+"contains": [
+"dairy"
+],
+"kcal": 300,
+"protein": 28,
+"carbs": 38,
+"fat": 5,
+"fiber": 6,
+"minutes": 5,
+"budget": true,
+"ing": [
+{
+"n": "Frozen berries",
+"q": 1,
+"u": "cup",
+"a": "frozen"
+},
+{
+"n": "Protein powder",
+"q": 1,
+"u": "scoop",
+"a": "pantry"
+},
+{
+"n": "Milk or soy milk",
+"q": 1,
+"u": "cup",
+"a": "dairy"
+},
+{
+"n": "Spinach",
+"q": 1,
+"u": "cup",
+"a": "produce"
+}
+],
+"steps": [
+"Blend everything until smooth."
+]
+},
+{
+"id": "chicken-salad-bowl",
+"name": "Grilled chicken salad bowl",
+"types": [
+"lunch",
+"dinner"
+],
+"diet": "omni",
+"contains": [],
+"kcal": 430,
+"protein": 40,
+"carbs": 30,
+"fat": 16,
+"fiber": 8,
+"minutes": 15,
+"budget": true,
+"ing": [
+{
+"n": "Chicken breast",
+"q": 5,
+"u": "oz",
+"a": "protein"
+},
+{
+"n": "Mixed greens",
+"q": 2,
+"u": "cup",
+"a": "produce"
+},
+{
+"n": "Cherry tomatoes",
+"q": 0.5,
+"u": "cup",
+"a": "produce"
+},
+{
+"n": "Chickpeas",
+"q": 0.33,
+"u": "cup",
+"a": "pantry"
+},
+{
+"n": "Olive oil vinaigrette",
+"q": 1.5,
+"u": "tbsp",
+"a": "pantry"
+}
+],
+"steps": [
+"Season and cook chicken in a pan, 5–6 minutes per side.",
+"Slice and serve over greens, tomatoes and chickpeas.",
+"Drizzle with dressing."
+]
+},
+{
+"id": "turkey-wrap",
+"name": "Turkey and hummus wrap",
+"types": [
+"lunch"
+],
+"diet": "omni",
+"contains": [
+"gluten"
+],
+"kcal": 410,
+"protein": 32,
+"carbs": 38,
+"fat": 13,
+"fiber": 7,
+"minutes": 5,
+"budget": true,
+"ing": [
+{
+"n": "Sliced turkey breast",
+"q": 4,
+"u": "oz",
+"a": "protein"
+},
+{
+"n": "Whole-wheat tortilla",
+"q": 1,
+"u": "whole",
+"a": "bakery"
+},
+{
+"n": "Hummus",
+"q": 2,
+"u": "tbsp",
+"a": "pantry"
+},
+{
+"n": "Lettuce and cucumber",
+"q": 1,
+"u": "cup",
+"a": "produce"
+}
+],
+"steps": [
+"Spread hummus on the tortilla.",
+"Add turkey and veggies; roll up."
+]
+},
+{
+"id": "tuna-salad",
+"name": "Tuna salad on greens",
+"types": [
+"lunch"
+],
+"diet": "pescatarian",
+"contains": [
+"fish",
+"eggs"
+],
+"kcal": 340,
+"protein": 34,
+"carbs": 14,
+"fat": 16,
+"fiber": 4,
+"minutes": 8,
+"budget": true,
+"ing": [
+{
+"n": "Canned tuna in water",
+"q": 1,
+"u": "can",
+"a": "protein"
+},
+{
+"n": "Light mayo",
+"q": 1,
+"u": "tbsp",
+"a": "pantry"
+},
+{
+"n": "Celery",
+"q": 1,
+"u": "stalk",
+"a": "produce"
+},
+{
+"n": "Mixed greens",
+"q": 2,
+"u": "cup",
+"a": "produce"
+},
+{
+"n": "Whole-grain crackers",
+"q": 6,
+"u": "crackers",
+"a": "pantry"
+}
+],
+"steps": [
+"Mix drained tuna with mayo and chopped celery.",
+"Serve on greens with crackers."
+]
+},
+{
+"id": "lentil-soup",
+"name": "Lentil vegetable soup",
+"types": [
+"lunch",
+"dinner"
+],
+"diet": "vegan",
+"contains": [],
+"kcal": 360,
+"protein": 21,
+"carbs": 56,
+"fat": 6,
+"fiber": 16,
+"minutes": 35,
+"budget": true,
+"ing": [
+{
+"n": "Dry lentils",
+"q": 0.5,
+"u": "cup",
+"a": "pantry"
+},
+{
+"n": "Carrot",
+"q": 1,
+"u": "whole",
+"a": "produce"
+},
+{
+"n": "Celery",
+"q": 1,
+"u": "stalk",
+"a": "produce"
+},
+{
+"n": "Canned diced tomatoes",
+"q": 0.5,
+"u": "can",
+"a": "pantry"
+},
+{
+"n": "Vegetable broth",
+"q": 2,
+"u": "cup",
+"a": "pantry"
+}
+],
+"steps": [
+"Simmer everything 25–30 minutes until lentils are soft.",
+"Season with salt, pepper and cumin."
+]
+},
+{
+"id": "chicken-quinoa-bowl",
+"name": "Chicken quinoa power bowl",
+"types": [
+"lunch",
+"dinner"
+],
+"diet": "omni",
+"contains": [],
+"kcal": 520,
+"protein": 42,
+"carbs": 50,
+"fat": 16,
+"fiber": 9,
+"minutes": 20,
+"budget": true,
+"ing": [
+{
+"n": "Chicken breast",
+"q": 5,
+"u": "oz",
+"a": "protein"
+},
+{
+"n": "Quinoa (dry)",
+"q": 0.33,
+"u": "cup",
+"a": "pantry"
+},
+{
+"n": "Black beans",
+"q": 0.33,
+"u": "cup",
+"a": "pantry"
+},
+{
+"n": "Corn",
+"q": 0.25,
+"u": "cup",
+"a": "frozen"
+},
+{
+"n": "Salsa",
+"q": 3,
+"u": "tbsp",
+"a": "pantry"
+},
+{
+"n": "Avocado",
+"q": 0.25,
+"u": "whole",
+"a": "produce"
+}
+],
+"steps": [
+"Cook quinoa.",
+"Cook and slice chicken.",
+"Layer quinoa, beans, corn, chicken, salsa and avocado."
+]
+},
+{
+"id": "chickpea-salad-sandwich",
+"name": "Smashed chickpea sandwich",
+"types": [
+"lunch"
+],
+"diet": "vegan",
+"contains": [
+"gluten"
+],
+"kcal": 420,
+"protein": 17,
+"carbs": 62,
+"fat": 12,
+"fiber": 13,
+"minutes": 8,
+"budget": true,
+"ing": [
+{
+"n": "Chickpeas",
+"q": 0.75,
+"u": "cup",
+"a": "pantry"
+},
+{
+"n": "Whole-wheat bread",
+"q": 2,
+"u": "slice",
+"a": "bakery"
+},
+{
+"n": "Dijon mustard",
+"q": 1,
+"u": "tsp",
+"a": "pantry"
+},
+{
+"n": "Celery",
+"q": 1,
+"u": "stalk",
+"a": "produce"
+},
+{
+"n": "Lettuce",
+"q": 1,
+"u": "leaf",
+"a": "produce"
+}
+],
+"steps": [
+"Mash chickpeas with mustard and chopped celery.",
+"Pile onto bread with lettuce."
+]
+},
+{
+"id": "cottage-cheese-plate",
+"name": "Cottage cheese snack plate",
+"types": [
+"lunch",
+"snack"
+],
+"diet": "vegetarian",
+"contains": [
+"dairy",
+"gluten"
+],
+"kcal": 380,
+"protein": 32,
+"carbs": 36,
+"fat": 10,
+"fiber": 5,
+"minutes": 5,
+"budget": true,
+"ing": [
+{
+"n": "Low-fat cottage cheese",
+"q": 1,
+"u": "cup",
+"a": "dairy"
+},
+{
+"n": "Whole-grain crackers",
+"q": 8,
+"u": "crackers",
+"a": "pantry"
+},
+{
+"n": "Cucumber",
+"q": 0.5,
+"u": "whole",
+"a": "produce"
+},
+{
+"n": "Cherry tomatoes",
+"q": 0.5,
+"u": "cup",
+"a": "produce"
+}
+],
+"steps": [
+"Arrange cottage cheese, crackers and veggies on a plate."
+]
+},
+{
+"id": "edamame-rice-bowl",
+"name": "Teriyaki edamame rice bowl",
+"types": [
+"lunch",
+"dinner"
+],
+"diet": "vegan",
+"contains": [
+"soy",
+"gluten"
+],
+"kcal": 470,
+"protein": 24,
+"carbs": 66,
+"fat": 11,
+"fiber": 10,
+"minutes": 15,
+"budget": true,
+"ing": [
+{
+"n": "Shelled edamame",
+"q": 1,
+"u": "cup",
+"a": "frozen"
+},
+{
+"n": "Brown rice (cooked)",
+"q": 0.75,
+"u": "cup",
+"a": "pantry"
+},
+{
+"n": "Broccoli",
+"q": 1,
+"u": "cup",
+"a": "frozen"
+},
+{
+"n": "Teriyaki sauce",
+"q": 1.5,
+"u": "tbsp",
+"a": "pantry"
+}
+],
+"steps": [
+"Heat edamame and broccoli.",
+"Serve over rice with teriyaki sauce."
+]
+},
+{
+"id": "salmon-veg",
+"name": "Baked salmon, potatoes and green beans",
+"types": [
+"dinner"
+],
+"diet": "pescatarian",
+"contains": [
+"fish"
+],
+"kcal": 540,
+"protein": 38,
+"carbs": 38,
+"fat": 24,
+"fiber": 7,
+"minutes": 30,
+"budget": false,
+"ing": [
+{
+"n": "Salmon fillet",
+"q": 5,
+"u": "oz",
+"a": "protein"
+},
+{
+"n": "Baby potatoes",
+"q": 6,
+"u": "oz",
+"a": "produce"
+},
+{
+"n": "Green beans",
+"q": 1.5,
+"u": "cup",
+"a": "produce"
+},
+{
+"n": "Olive oil",
+"q": 1,
+"u": "tsp",
+"a": "pantry"
+},
+{
+"n": "Lemon",
+"q": 0.5,
+"u": "whole",
+"a": "produce"
+}
+],
+"steps": [
+"Roast halved potatoes at 425°F for 15 minutes.",
+"Add salmon and green beans to the pan; roast 12 more minutes.",
+"Finish with lemon."
+]
+},
+{
+"id": "turkey-chili",
+"name": "Turkey and bean chili",
+"types": [
+"dinner",
+"lunch"
+],
+"diet": "omni",
+"contains": [],
+"kcal": 480,
+"protein": 40,
+"carbs": 44,
+"fat": 14,
+"fiber": 13,
+"minutes": 30,
+"budget": true,
+"ing": [
+{
+"n": "Lean ground turkey",
+"q": 5,
+"u": "oz",
+"a": "protein"
+},
+{
+"n": "Kidney beans",
+"q": 0.5,
+"u": "cup",
+"a": "pantry"
+},
+{
+"n": "Canned diced tomatoes",
+"q": 0.5,
+"u": "can",
+"a": "pantry"
+},
+{
+"n": "Onion",
+"q": 0.5,
+"u": "whole",
+"a": "produce"
+},
+{
+"n": "Chili powder",
+"q": 2,
+"u": "tsp",
+"a": "pantry"
+}
+],
+"steps": [
+"Brown turkey and onion.",
+"Add beans, tomatoes and spices; simmer 20 minutes."
+]
+},
+{
+"id": "chicken-stir-fry",
+"name": "Chicken vegetable stir-fry with rice",
+"types": [
+"dinner"
+],
+"diet": "omni",
+"contains": [
+"soy",
+"gluten"
+],
+"kcal": 520,
+"protein": 40,
+"carbs": 56,
+"fat": 13,
+"fiber": 6,
+"minutes": 20,
+"budget": true,
+"ing": [
+{
+"n": "Chicken breast",
+"q": 5,
+"u": "oz",
+"a": "protein"
+},
+{
+"n": "Stir-fry vegetables",
+"q": 2,
+"u": "cup",
+"a": "frozen"
+},
+{
+"n": "Brown rice (cooked)",
+"q": 0.75,
+"u": "cup",
+"a": "pantry"
+},
+{
+"n": "Low-sodium soy sauce",
+"q": 1,
+"u": "tbsp",
+"a": "pantry"
+},
+{
+"n": "Olive oil",
+"q": 1,
+"u": "tsp",
+"a": "pantry"
+}
+],
+"steps": [
+"Stir-fry sliced chicken in oil until cooked.",
+"Add vegetables and soy sauce; cook 5 minutes.",
+"Serve over rice."
+]
+},
+{
+"id": "sheet-pan-chicken",
+"name": "Sheet-pan chicken and veggies",
+"types": [
+"dinner"
+],
+"diet": "omni",
+"contains": [],
+"kcal": 460,
+"protein": 42,
+"carbs": 32,
+"fat": 17,
+"fiber": 7,
+"minutes": 35,
+"budget": true,
+"ing": [
+{
+"n": "Chicken thighs, skinless",
+"q": 6,
+"u": "oz",
+"a": "protein"
+},
+{
+"n": "Sweet potato",
+"q": 1,
+"u": "small",
+"a": "produce"
+},
+{
+"n": "Broccoli",
+"q": 1.5,
+"u": "cup",
+"a": "produce"
+},
+{
+"n": "Olive oil",
+"q": 2,
+"u": "tsp",
+"a": "pantry"
+}
+],
+"steps": [
+"Toss everything with oil and seasoning.",
+"Roast at 425°F for 25–30 minutes."
+]
+},
+{
+"id": "shrimp-tacos",
+"name": "Shrimp tacos with slaw",
+"types": [
+"dinner"
+],
+"diet": "pescatarian",
+"contains": [
+"shellfish"
+],
+"kcal": 440,
+"protein": 32,
+"carbs": 44,
+"fat": 14,
+"fiber": 7,
+"minutes": 15,
+"budget": false,
+"ing": [
+{
+"n": "Shrimp",
+"q": 5,
+"u": "oz",
+"a": "protein"
+},
+{
+"n": "Corn tortillas",
+"q": 3,
+"u": "whole",
+"a": "bakery"
+},
+{
+"n": "Cabbage slaw mix",
+"q": 1,
+"u": "cup",
+"a": "produce"
+},
+{
+"n": "Lime",
+"q": 0.5,
+"u": "whole",
+"a": "produce"
+},
+{
+"n": "Greek yogurt (for sauce)",
+"q": 2,
+"u": "tbsp",
+"a": "dairy"
+}
+],
+"steps": [
+"Cook seasoned shrimp 2–3 minutes per side.",
+"Fill warm tortillas with shrimp and slaw; top with lime-yogurt sauce."
+]
+},
+{
+"id": "lean-beef-bowl",
+"name": "Lean beef burrito bowl",
+"types": [
+"dinner",
+"lunch"
+],
+"diet": "omni",
+"contains": [
+"dairy"
+],
+"kcal": 560,
+"protein": 40,
+"carbs": 52,
+"fat": 20,
+"fiber": 11,
+"minutes": 20,
+"budget": true,
+"ing": [
+{
+"n": "93% lean ground beef",
+"q": 5,
+"u": "oz",
+"a": "protein"
+},
+{
+"n": "Brown rice (cooked)",
+"q": 0.66,
+"u": "cup",
+"a": "pantry"
+},
+{
+"n": "Black beans",
+"q": 0.33,
+"u": "cup",
+"a": "pantry"
+},
+{
+"n": "Salsa",
+"q": 3,
+"u": "tbsp",
+"a": "pantry"
+},
+{
+"n": "Shredded cheese",
+"q": 2,
+"u": "tbsp",
+"a": "dairy"
+},
+{
+"n": "Lettuce",
+"q": 1,
+"u": "cup",
+"a": "produce"
+}
+],
+"steps": [
+"Brown beef with taco seasoning.",
+"Layer rice, beans, beef, lettuce, salsa and cheese."
+]
+},
+{
+"id": "tofu-curry",
+"name": "Chickpea and tofu curry",
+"types": [
+"dinner"
+],
+"diet": "vegan",
+"contains": [
+"soy"
+],
+"kcal": 520,
+"protein": 26,
+"carbs": 54,
+"fat": 22,
+"fiber": 12,
+"minutes": 25,
+"budget": true,
+"ing": [
+{
+"n": "Firm tofu",
+"q": 5,
+"u": "oz",
+"a": "protein"
+},
+{
+"n": "Chickpeas",
+"q": 0.5,
+"u": "cup",
+"a": "pantry"
+},
+{
+"n": "Light coconut milk",
+"q": 0.5,
+"u": "cup",
+"a": "pantry"
+},
+{
+"n": "Curry paste",
+"q": 1,
+"u": "tbsp",
+"a": "pantry"
+},
+{
+"n": "Spinach",
+"q": 2,
+"u": "cup",
+"a": "produce"
+},
+{
+"n": "Brown rice (cooked)",
+"q": 0.5,
+"u": "cup",
+"a": "pantry"
+}
+],
+"steps": [
+"Simmer curry paste, coconut milk, tofu and chickpeas 10 minutes.",
+"Stir in spinach until wilted.",
+"Serve over rice."
+]
+},
+{
+"id": "turkey-pasta",
+"name": "Turkey meat sauce pasta",
+"types": [
+"dinner"
+],
+"diet": "omni",
+"contains": [
+"gluten"
+],
+"kcal": 560,
+"protein": 38,
+"carbs": 66,
+"fat": 14,
+"fiber": 9,
+"minutes": 25,
+"budget": true,
+"ing": [
+{
+"n": "Lean ground turkey",
+"q": 4,
+"u": "oz",
+"a": "protein"
+},
+{
+"n": "Whole-wheat pasta (dry)",
+"q": 2.5,
+"u": "oz",
+"a": "pantry"
+},
+{
+"n": "Marinara sauce",
+"q": 0.66,
+"u": "cup",
+"a": "pantry"
+},
+{
+"n": "Zucchini",
+"q": 0.5,
+"u": "whole",
+"a": "produce"
+}
+],
+"steps": [
+"Cook pasta.",
+"Brown turkey with diced zucchini; add marinara and simmer.",
+"Toss with pasta."
+]
+},
+{
+"id": "white-fish-rice",
+"name": "Lemon white fish with rice and broccoli",
+"types": [
+"dinner"
+],
+"diet": "pescatarian",
+"contains": [
+"fish"
+],
+"kcal": 450,
+"protein": 38,
+"carbs": 50,
+"fat": 9,
+"fiber": 6,
+"minutes": 20,
+"budget": true,
+"ing": [
+{
+"n": "Cod or tilapia",
+"q": 6,
+"u": "oz",
+"a": "protein"
+},
+{
+"n": "Brown rice (cooked)",
+"q": 0.75,
+"u": "cup",
+"a": "pantry"
+},
+{
+"n": "Broccoli",
+"q": 1.5,
+"u": "cup",
+"a": "frozen"
+},
+{
+"n": "Lemon",
+"q": 0.5,
+"u": "whole",
+"a": "produce"
+},
+{
+"n": "Olive oil",
+"q": 1,
+"u": "tsp",
+"a": "pantry"
+}
+],
+"steps": [
+"Bake seasoned fish at 400°F for 12–15 minutes.",
+"Steam broccoli; serve with rice and lemon."
+]
+},
+{
+"id": "black-bean-burger",
+"name": "Black bean burger and side salad",
+"types": [
+"dinner",
+"lunch"
+],
+"diet": "vegetarian",
+"contains": [
+"gluten",
+"eggs"
+],
+"kcal": 470,
+"protein": 22,
+"carbs": 60,
+"fat": 15,
+"fiber": 14,
+"minutes": 15,
+"budget": true,
+"ing": [
+{
+"n": "Black bean burger patty",
+"q": 1,
+"u": "patty",
+"a": "frozen"
+},
+{
+"n": "Whole-wheat bun",
+"q": 1,
+"u": "whole",
+"a": "bakery"
+},
+{
+"n": "Mixed greens",
+"q": 2,
+"u": "cup",
+"a": "produce"
+},
+{
+"n": "Olive oil vinaigrette",
+"q": 1,
+"u": "tbsp",
+"a": "pantry"
+}
+],
+"steps": [
+"Cook the patty as directed.",
+"Serve on a bun with a side salad."
+]
+},
+{
+"id": "apple-pb",
+"name": "Apple with peanut butter",
+"types": [
+"snack"
+],
+"diet": "vegan",
+"contains": [
+"nuts"
+],
+"kcal": 200,
+"protein": 5,
+"carbs": 26,
+"fat": 9,
+"fiber": 5,
+"minutes": 2,
+"budget": true,
+"ing": [
+{
+"n": "Apple",
+"q": 1,
+"u": "whole",
+"a": "produce"
+},
+{
+"n": "Peanut butter",
+"q": 1,
+"u": "tbsp",
+"a": "pantry"
+}
+],
+"steps": [
+"Slice apple and dip in peanut butter."
+]
+},
+{
+"id": "string-cheese-fruit",
+"name": "String cheese and grapes",
+"types": [
+"snack"
+],
+"diet": "vegetarian",
+"contains": [
+"dairy"
+],
+"kcal": 170,
+"protein": 8,
+"carbs": 20,
+"fat": 6,
+"fiber": 1,
+"minutes": 1,
+"budget": true,
+"ing": [
+{
+"n": "String cheese",
+"q": 1,
+"u": "stick",
+"a": "dairy"
+},
+{
+"n": "Grapes",
+"q": 1,
+"u": "cup",
+"a": "produce"
+}
+],
+"steps": [
+"Enjoy together."
+]
+},
+{
+"id": "hard-eggs",
+"name": "Hard-boiled eggs and veggies",
+"types": [
+"snack"
+],
+"diet": "vegetarian",
+"contains": [
+"eggs"
+],
+"kcal": 180,
+"protein": 13,
+"carbs": 8,
+"fat": 10,
+"fiber": 2,
+"minutes": 2,
+"budget": true,
+"ing": [
+{
+"n": "Hard-boiled eggs",
+"q": 2,
+"u": "whole",
+"a": "dairy"
+},
+{
+"n": "Baby carrots",
+"q": 1,
+"u": "cup",
+"a": "produce"
+}
+],
+"steps": [
+"Peel eggs; serve with carrots."
+]
+},
+{
+"id": "protein-shake",
+"name": "Protein shake",
+"types": [
+"snack"
+],
+"diet": "vegetarian",
+"contains": [
+"dairy"
+],
+"kcal": 160,
+"protein": 26,
+"carbs": 8,
+"fat": 3,
+"fiber": 1,
+"minutes": 2,
+"budget": true,
+"ing": [
+{
+"n": "Protein powder",
+"q": 1,
+"u": "scoop",
+"a": "pantry"
+},
+{
+"n": "Milk or soy milk",
+"q": 1,
+"u": "cup",
+"a": "dairy"
+}
+],
+"steps": [
+"Shake or blend with milk and ice."
+]
+},
+{
+"id": "roasted-chickpeas",
+"name": "Roasted chickpeas",
+"types": [
+"snack"
+],
+"diet": "vegan",
+"contains": [],
+"kcal": 190,
+"protein": 8,
+"carbs": 26,
+"fat": 6,
+"fiber": 7,
+"minutes": 25,
+"budget": true,
+"ing": [
+{
+"n": "Chickpeas",
+"q": 0.5,
+"u": "cup",
+"a": "pantry"
+},
+{
+"n": "Olive oil",
+"q": 1,
+"u": "tsp",
+"a": "pantry"
+}
+],
+"steps": [
+"Toss with oil and spices; roast at 400°F for 20–25 minutes."
+]
+},
+{
+"id": "edamame-snack",
+"name": "Steamed edamame",
+"types": [
+"snack"
+],
+"diet": "vegan",
+"contains": [
+"soy"
+],
+"kcal": 190,
+"protein": 17,
+"carbs": 14,
+"fat": 8,
+"fiber": 8,
+"minutes": 5,
+"budget": true,
+"ing": [
+{
+"n": "Shelled edamame",
+"q": 1,
+"u": "cup",
+"a": "frozen"
+}
+],
+"steps": [
+"Microwave or steam; sprinkle with salt."
+]
+},
+{
+"id": "jerky-nuts",
+"name": "Turkey jerky and almonds",
+"types": [
+"snack"
+],
+"diet": "omni",
+"contains": [
+"nuts"
+],
+"kcal": 220,
+"protein": 18,
+"carbs": 9,
+"fat": 13,
+"fiber": 2,
+"minutes": 1,
+"budget": false,
+"ing": [
+{
+"n": "Turkey jerky",
+"q": 1,
+"u": "oz",
+"a": "protein"
+},
+{
+"n": "Almonds",
+"q": 0.25,
+"u": "cup",
+"a": "pantry"
+}
+],
+"steps": [
+"Grab and go."
+]
+},
+{
+"id": "hummus-veggies",
+"name": "Hummus and veggies",
+"types": [
+"snack"
+],
+"diet": "vegan",
+"contains": [],
+"kcal": 160,
+"protein": 6,
+"carbs": 18,
+"fat": 8,
+"fiber": 6,
+"minutes": 3,
+"budget": true,
+"ing": [
+{
+"n": "Hummus",
+"q": 0.25,
+"u": "cup",
+"a": "pantry"
+},
+{
+"n": "Cucumber and bell pepper",
+"q": 1.5,
+"u": "cup",
+"a": "produce"
+}
+],
+"steps": [
+"Slice veggies and dip."
+]
+}
+]

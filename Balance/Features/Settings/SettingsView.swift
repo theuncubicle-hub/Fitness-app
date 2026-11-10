@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var editGoals = false
     @State private var confirmErase = false
     @State private var exportURL: URL?
+    @State private var showAssessment = false
 
     private var targets: DailyTargets { DailyTargets.make(profile: profile, currentWeightKg: weights.first?.kg) }
 
@@ -29,6 +30,23 @@ struct SettingsView: View {
                             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                         }
                     }
+                }
+
+                Section {
+                    Button { showAssessment = true } label: {
+                        Label(profile.assessment == nil ? "Take the fitness assessment" : "Retake the fitness assessment", systemImage: "list.clipboard")
+                    }
+                    if let a = profile.assessment {
+                        LabeledContent("Level", value: a.level.label)
+                        LabeledContent("Goal", value: a.goal.label)
+                    }
+                    NavigationLink { EquipmentListView(profile: profile) } label: {
+                        Label("Equipment and places", systemImage: "dumbbell")
+                    }
+                } header: {
+                    Text("Training")
+                } footer: {
+                    Text("Updating your assessment or equipment adjusts your plan and keeps your progress.")
                 }
 
                 Section("Nutrition") {
@@ -73,19 +91,20 @@ struct SettingsView: View {
                 } header: {
                     Text("Your data")
                 } footer: {
-                    Text("Everything you log stays on this iPhone. Balance has no account and no servers. The only thing that ever goes online is a scanned barcode number, to look up the food.")
+                    Text("Everything you log, including your assessment and health answers, stays on this iPhone. Balance has no account and no servers. The coach's AI runs on your iPhone. The only thing that ever goes online is a scanned barcode number, to look up the food.")
                 }
             }
             .scrollContentBackground(.hidden)
             .screenBackground()
             .navigationTitle("Me")
+            .fullScreenCover(isPresented: $showAssessment) { AssessmentFlow(profile: profile) }
             .sheet(isPresented: $editGoals) {
                 NavigationStack { GoalsEditor(profile: profile) }
             }
             .confirmationDialog("Erase everything?", isPresented: $confirmErase, titleVisibility: .visible) {
                 Button("Erase all data", role: .destructive, action: eraseAll)
             } message: {
-                Text("This deletes all food, workouts, routines and weigh-ins from this iPhone. It can't be undone. Data already saved in Apple Health stays there.")
+                Text("This deletes all food, workouts, routines, plans, equipment and weigh-ins from this iPhone. It can't be undone. Data already saved in Apple Health stays there.")
             }
         }
     }
@@ -125,16 +144,20 @@ struct SettingsView: View {
         try? context.delete(model: RoutineExercise.self)
         try? context.delete(model: Routine.self)
         try? context.delete(model: CustomExercise.self)
+        try? context.delete(model: EquipmentProfile.self)
+        try? context.delete(model: StoredDoc.self)
         try? context.delete(model: UserProfile.self)
+        UserDefaults.standard.removeObject(forKey: "assessmentPrompted")
         try? context.save()
     }
 }
 
 enum MacroPreset: String, CaseIterable, Identifiable {
-    case balanced, highProtein, lowCarb, custom
+    case coach, balanced, highProtein, lowCarb, custom
     var id: String { rawValue }
     var label: String {
         switch self {
+        case .coach: return "Coach recommended"
         case .balanced: return "Balanced (30/40/30)"
         case .highProtein: return "High protein (40/35/25)"
         case .lowCarb: return "Lower carb (35/25/40)"
@@ -146,16 +169,18 @@ enum MacroPreset: String, CaseIterable, Identifiable {
         case .balanced: return (0.30, 0.40, 0.30)
         case .highProtein: return (0.40, 0.35, 0.25)
         case .lowCarb: return (0.35, 0.25, 0.40)
-        case .custom: return nil
+        case .custom, .coach: return nil
         }
     }
     static func matching(_ p: UserProfile) -> MacroPreset {
-        allCases.first { preset in
+        if p.useCoachMacros { return .coach }
+        return allCases.first { preset in
             guard let s = preset.split else { return false }
             return abs(s.0 - p.proteinPct) < 0.001 && abs(s.1 - p.carbsPct) < 0.001 && abs(s.2 - p.fatPct) < 0.001
         } ?? .custom
     }
     func apply(to p: UserProfile) {
+        p.useCoachMacros = self == .coach
         guard let s = split else { return }
         p.proteinPct = s.0; p.carbsPct = s.1; p.fatPct = s.2
     }

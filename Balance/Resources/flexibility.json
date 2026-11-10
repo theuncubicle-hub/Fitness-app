@@ -1,0 +1,1217 @@
+{
+"moves": [
+{
+"id": "march",
+"name": "Marching in place",
+"kind": "dynamic",
+"focus": [
+"fullBody"
+],
+"seconds": 60,
+"steps": [
+"March in place, lifting your knees to a comfortable height.",
+"Swing your arms naturally.",
+"Gradually pick up the pace."
+],
+"image": null,
+"symbol": "figure.walk",
+"sides": false,
+"level": 1,
+"avoid": [],
+"easier": "",
+"breath": "Breathe steadily.",
+"sanskrit": ""
+},
+{
+"id": "arm-circles",
+"name": "Arm circles",
+"kind": "dynamic",
+"focus": [
+"shoulders"
+],
+"seconds": 30,
+"steps": [
+"Hold your arms out to the sides.",
+"Make small circles, slowly getting bigger.",
+"Switch direction halfway."
+],
+"image": "arm-circles",
+"symbol": "figure.flexibility",
+"sides": false,
+"level": 1,
+"avoid": [],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "shoulder-circles",
+"name": "Shoulder rolls",
+"kind": "dynamic",
+"focus": [
+"shoulders",
+"neck"
+],
+"seconds": 30,
+"steps": [
+"Roll your shoulders up, back and down in slow circles.",
+"Switch direction halfway."
+],
+"image": "shoulder-circles",
+"symbol": "figure.flexibility",
+"sides": false,
+"level": 1,
+"avoid": [],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "standing-hip-circles",
+"name": "Hip circles",
+"kind": "dynamic",
+"focus": [
+"hips",
+"lowerBack"
+],
+"seconds": 30,
+"steps": [
+"Hands on hips, feet shoulder-width.",
+"Draw big slow circles with your hips.",
+"Switch direction halfway."
+],
+"image": "standing-hip-circles",
+"symbol": "figure.flexibility",
+"sides": false,
+"level": 1,
+"avoid": [],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "bodyweight-squat-warmup",
+"name": "Warm-up squats",
+"kind": "dynamic",
+"focus": [
+"hips",
+"quads"
+],
+"seconds": 40,
+"steps": [
+"Do slow, easy squats to a comfortable depth.",
+"Use a chair or counter for balance if needed."
+],
+"image": "bodyweight-squat",
+"symbol": "figure.flexibility",
+"sides": false,
+"level": 1,
+"avoid": [
+"knees"
+],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "worlds-greatest-stretch",
+"name": "World's greatest stretch",
+"kind": "dynamic",
+"focus": [
+"hips",
+"hamstrings",
+"upperBack"
+],
+"seconds": 40,
+"steps": [
+"Step into a long lunge.",
+"Place the same-side hand inside your front foot.",
+"Rotate and reach your other arm to the sky.",
+"Step back and switch sides."
+],
+"image": "worlds-greatest-stretch",
+"symbol": "figure.flexibility",
+"sides": true,
+"level": 2,
+"avoid": [
+"knees",
+"floor"
+],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "cat-stretch-warmup",
+"name": "Cat–cow",
+"kind": "dynamic",
+"focus": [
+"lowerBack",
+"upperBack"
+],
+"seconds": 40,
+"steps": [
+"On hands and knees.",
+"Round your back up as you breathe out.",
+"Let your belly drop and look forward as you breathe in."
+],
+"image": "cat-stretch",
+"symbol": "figure.flexibility",
+"sides": false,
+"level": 1,
+"avoid": [
+"wrists",
+"floor"
+],
+"easier": "",
+"breath": "Move with your breath.",
+"sanskrit": ""
+},
+{
+"id": "leg-swings",
+"name": "Leg swings",
+"kind": "dynamic",
+"focus": [
+"hips",
+"hamstrings"
+],
+"seconds": 30,
+"steps": [
+"Hold a wall or counter.",
+"Swing one leg forward and back in a comfortable range.",
+"Switch legs."
+],
+"image": "front-leg-raises",
+"symbol": "figure.flexibility",
+"sides": true,
+"level": 1,
+"avoid": [
+"balance"
+],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "ankle-circles",
+"name": "Ankle circles",
+"kind": "dynamic",
+"focus": [
+"calves"
+],
+"seconds": 30,
+"steps": [
+"Lift one foot slightly and draw circles with your toes.",
+"Switch direction, then switch feet."
+],
+"image": "ankle-circles",
+"symbol": "figure.flexibility",
+"sides": true,
+"level": 1,
+"avoid": [],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "band-pull-apart-warmup",
+"name": "Band pull-aparts",
+"kind": "dynamic",
+"focus": [
+"shoulders",
+"upperBack"
+],
+"seconds": 30,
+"steps": [
+"Hold a light band at shoulder height.",
+"Pull it apart by squeezing your shoulder blades.",
+"Return slowly."
+],
+"image": "band-pull-apart",
+"symbol": "figure.flexibility",
+"sides": false,
+"level": 1,
+"avoid": [],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "torso-twists",
+"name": "Standing twists",
+"kind": "dynamic",
+"focus": [
+"lowerBack",
+"upperBack"
+],
+"seconds": 30,
+"steps": [
+"Feet hip-width, arms relaxed.",
+"Gently rotate side to side, letting your arms swing."
+],
+"image": null,
+"symbol": "figure.cooldown",
+"sides": false,
+"level": 1,
+"avoid": [],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "dynamic-chest-stretch",
+"name": "Dynamic chest opener",
+"kind": "dynamic",
+"focus": [
+"chest",
+"shoulders"
+],
+"seconds": 30,
+"steps": [
+"Swing your arms open wide, then cross them in front of you.",
+"Keep it easy and rhythmic."
+],
+"image": "dynamic-chest-stretch",
+"symbol": "figure.flexibility",
+"sides": false,
+"level": 1,
+"avoid": [],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "hamstring-stretch",
+"name": "Hamstring stretch",
+"kind": "static",
+"focus": [
+"hamstrings"
+],
+"seconds": 30,
+"steps": [
+"Put one heel on a low step or bench, leg straight.",
+"Hinge forward from your hips with a flat back until you feel a stretch."
+],
+"image": "hamstring-stretch",
+"symbol": "figure.flexibility",
+"sides": true,
+"level": 1,
+"avoid": [],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "quad-stretch",
+"name": "Standing quad stretch",
+"kind": "static",
+"focus": [
+"quads"
+],
+"seconds": 30,
+"steps": [
+"Hold a wall for balance.",
+"Pull one heel toward your glutes.",
+"Keep your knees together."
+],
+"image": "quad-stretch",
+"symbol": "figure.flexibility",
+"sides": true,
+"level": 1,
+"avoid": [
+"knees",
+"balance"
+],
+"easier": "Loop a towel around your foot.",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "standing-hip-flexors",
+"name": "Standing hip flexor stretch",
+"kind": "static",
+"focus": [
+"hips",
+"quads"
+],
+"seconds": 30,
+"steps": [
+"Take a long step back.",
+"Tuck your hips under and gently press them forward.",
+"Feel the stretch at the front of the back hip."
+],
+"image": "standing-hip-flexors",
+"symbol": "figure.flexibility",
+"sides": true,
+"level": 1,
+"avoid": [],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "calf-stretch-hands-against-wall",
+"name": "Calf stretch",
+"kind": "static",
+"focus": [
+"calves"
+],
+"seconds": 30,
+"steps": [
+"Hands on a wall, one foot back.",
+"Keep the back heel down and lean in."
+],
+"image": "calf-stretch-hands-against-wall",
+"symbol": "figure.flexibility",
+"sides": true,
+"level": 1,
+"avoid": [],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "chest-and-front-of-shoulder-stretch",
+"name": "Doorway chest stretch",
+"kind": "static",
+"focus": [
+"chest",
+"shoulders"
+],
+"seconds": 30,
+"steps": [
+"Place your forearm on a doorframe.",
+"Gently turn your body away until you feel the stretch."
+],
+"image": "chest-and-front-of-shoulder-stretch",
+"symbol": "figure.flexibility",
+"sides": true,
+"level": 1,
+"avoid": [
+"shoulders"
+],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "overhead-triceps",
+"name": "Triceps stretch",
+"kind": "static",
+"focus": [
+"shoulders"
+],
+"seconds": 30,
+"steps": [
+"Reach one arm overhead and bend the elbow.",
+"Gently press the elbow with your other hand."
+],
+"image": "overhead-triceps",
+"symbol": "figure.flexibility",
+"sides": true,
+"level": 1,
+"avoid": [
+"shoulders"
+],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "upper-back-stretch",
+"name": "Upper back stretch",
+"kind": "static",
+"focus": [
+"upperBack",
+"shoulders"
+],
+"seconds": 30,
+"steps": [
+"Clasp your hands in front of you.",
+"Round your upper back and push your hands away."
+],
+"image": "upper-back-stretch",
+"symbol": "figure.flexibility",
+"sides": false,
+"level": 1,
+"avoid": [],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "seated-glute",
+"name": "Seated glute stretch",
+"kind": "static",
+"focus": [
+"hips",
+"lowerBack"
+],
+"seconds": 30,
+"steps": [
+"Sit on a chair and cross one ankle over the other knee.",
+"Lean forward with a flat back."
+],
+"image": "seated-glute",
+"symbol": "figure.flexibility",
+"sides": true,
+"level": 1,
+"avoid": [],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "side-neck-stretch",
+"name": "Neck stretch",
+"kind": "static",
+"focus": [
+"neck"
+],
+"seconds": 20,
+"steps": [
+"Sit tall.",
+"Gently tip your ear toward your shoulder.",
+"Don't pull on your head."
+],
+"image": "side-neck-stretch",
+"symbol": "figure.flexibility",
+"sides": true,
+"level": 1,
+"avoid": [],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "spinal-stretch",
+"name": "Seated twist (chair)",
+"kind": "static",
+"focus": [
+"lowerBack",
+"upperBack"
+],
+"seconds": 30,
+"steps": [
+"Sit tall in a chair.",
+"Gently rotate your upper body to one side.",
+"Return and switch."
+],
+"image": "spinal-stretch",
+"symbol": "figure.flexibility",
+"sides": true,
+"level": 1,
+"avoid": [],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "overhead-lat",
+"name": "Overhead side reach",
+"kind": "static",
+"focus": [
+"upperBack",
+"shoulders"
+],
+"seconds": 30,
+"steps": [
+"Reach one arm overhead.",
+"Lean gently to the other side."
+],
+"image": "overhead-lat",
+"symbol": "figure.flexibility",
+"sides": true,
+"level": 1,
+"avoid": [],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "mountain",
+"name": "Mountain pose",
+"kind": "yoga",
+"focus": [
+"fullBody",
+"relax"
+],
+"seconds": 30,
+"steps": [
+"Stand with feet hip-width, weight even across both feet.",
+"Lengthen through the top of your head.",
+"Relax your shoulders and arms by your sides."
+],
+"image": null,
+"symbol": "figure.stand",
+"sides": false,
+"level": 1,
+"avoid": [],
+"easier": "",
+"breath": "Slow breaths through your nose.",
+"sanskrit": "Tadasana"
+},
+{
+"id": "upward-salute",
+"name": "Upward salute",
+"kind": "yoga",
+"focus": [
+"shoulders",
+"upperBack"
+],
+"seconds": 20,
+"steps": [
+"From mountain pose, sweep your arms overhead.",
+"Reach up without arching your lower back."
+],
+"image": "upward-stretch",
+"symbol": "figure.flexibility",
+"sides": false,
+"level": 1,
+"avoid": [
+"shoulders"
+],
+"easier": "",
+"breath": "Breathe in as your arms rise.",
+"sanskrit": "Urdhva Hastasana"
+},
+{
+"id": "standing-side-bend",
+"name": "Standing side bend",
+"kind": "yoga",
+"focus": [
+"upperBack",
+"lowerBack"
+],
+"seconds": 20,
+"steps": [
+"Reach one arm overhead.",
+"Lean gently to the opposite side.",
+"Keep both feet grounded."
+],
+"image": "standing-lateral-stretch",
+"symbol": "figure.flexibility",
+"sides": true,
+"level": 1,
+"avoid": [],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "chair-pose",
+"name": "Chair pose",
+"kind": "yoga",
+"focus": [
+"quads",
+"hips"
+],
+"seconds": 20,
+"steps": [
+"Feet together or hip-width.",
+"Sit back as if into a chair.",
+"Reach your arms forward or up."
+],
+"image": null,
+"symbol": "figure.strengthtraining.functional",
+"sides": false,
+"level": 2,
+"avoid": [
+"knees"
+],
+"easier": "Hands on your thighs, shallower bend.",
+"breath": "",
+"sanskrit": "Utkatasana"
+},
+{
+"id": "warrior-two",
+"name": "Warrior II",
+"kind": "yoga",
+"focus": [
+"hips",
+"quads"
+],
+"seconds": 30,
+"steps": [
+"Step your feet wide apart.",
+"Turn your front foot out and bend that knee over your ankle.",
+"Reach your arms out to the sides and look over your front hand."
+],
+"image": null,
+"symbol": "figure.yoga",
+"sides": true,
+"level": 2,
+"avoid": [
+"knees"
+],
+"easier": "Bend your front knee less.",
+"breath": "",
+"sanskrit": "Virabhadrasana II"
+},
+{
+"id": "tree",
+"name": "Tree pose",
+"kind": "yoga",
+"focus": [
+"hips",
+"relax"
+],
+"seconds": 30,
+"steps": [
+"Stand tall and shift weight to one foot.",
+"Place the other foot on your ankle or calf (never on the knee).",
+"Hands at your chest."
+],
+"image": null,
+"symbol": "figure.mind.and.body",
+"sides": true,
+"level": 2,
+"avoid": [
+"balance"
+],
+"easier": "Keep your toes on the floor and touch a wall.",
+"breath": "",
+"sanskrit": "Vrksasana"
+},
+{
+"id": "low-lunge",
+"name": "Low lunge",
+"kind": "yoga",
+"focus": [
+"hips",
+"quads"
+],
+"seconds": 30,
+"steps": [
+"Step one foot forward and lower your back knee to a mat.",
+"Hands on your front thigh.",
+"Gently shift your hips forward."
+],
+"image": "kneeling-hip-flexor",
+"symbol": "figure.flexibility",
+"sides": true,
+"level": 1,
+"avoid": [
+"knees",
+"floor"
+],
+"easier": "Pad your back knee with a folded towel.",
+"breath": "",
+"sanskrit": "Anjaneyasana"
+},
+{
+"id": "half-split",
+"name": "Half split",
+"kind": "yoga",
+"focus": [
+"hamstrings"
+],
+"seconds": 30,
+"steps": [
+"From low lunge, shift your hips back over your back knee.",
+"Straighten your front leg and fold forward."
+],
+"image": "runners-stretch",
+"symbol": "figure.flexibility",
+"sides": true,
+"level": 2,
+"avoid": [
+"knees",
+"floor"
+],
+"easier": "",
+"breath": "",
+"sanskrit": "Ardha Hanumanasana"
+},
+{
+"id": "downward-dog",
+"name": "Downward-facing dog",
+"kind": "yoga",
+"focus": [
+"hamstrings",
+"calves",
+"shoulders"
+],
+"seconds": 30,
+"steps": [
+"Start on hands and knees.",
+"Tuck your toes and lift your hips up and back.",
+"Bend your knees as much as you need to keep your back long."
+],
+"image": null,
+"symbol": "figure.yoga",
+"sides": false,
+"level": 2,
+"avoid": [
+"wrists",
+"shoulders",
+"floor"
+],
+"easier": "Keep your knees bent, or do it with hands on a wall.",
+"breath": "",
+"sanskrit": "Adho Mukha Svanasana"
+},
+{
+"id": "cat-cow",
+"name": "Cat–cow",
+"kind": "yoga",
+"focus": [
+"lowerBack",
+"upperBack"
+],
+"seconds": 40,
+"steps": [
+"On hands and knees.",
+"Breathe in: let your belly drop and look forward.",
+"Breathe out: round your back up."
+],
+"image": "cat-stretch",
+"symbol": "figure.flexibility",
+"sides": false,
+"level": 1,
+"avoid": [
+"wrists",
+"floor"
+],
+"easier": "",
+"breath": "One movement per breath.",
+"sanskrit": "Marjaryasana–Bitilasana"
+},
+{
+"id": "childs-pose",
+"name": "Child's pose",
+"kind": "yoga",
+"focus": [
+"lowerBack",
+"hips",
+"relax"
+],
+"seconds": 45,
+"steps": [
+"Kneel and sit back toward your heels.",
+"Walk your hands forward and rest your forehead down."
+],
+"image": "childs-pose",
+"symbol": "figure.flexibility",
+"sides": false,
+"level": 1,
+"avoid": [
+"knees",
+"floor"
+],
+"easier": "Put a pillow between your heels and hips.",
+"breath": "",
+"sanskrit": "Balasana"
+},
+{
+"id": "cobra",
+"name": "Cobra",
+"kind": "yoga",
+"focus": [
+"lowerBack",
+"chest"
+],
+"seconds": 20,
+"steps": [
+"Lie face down, hands under your shoulders.",
+"Gently lift your chest using your back, not your arms.",
+"Keep your hips down."
+],
+"image": null,
+"symbol": "figure.core.training",
+"sides": false,
+"level": 1,
+"avoid": [
+"lowerBack",
+"floor",
+"pregnancy"
+],
+"easier": "Stay low, on your forearms (sphinx).",
+"breath": "",
+"sanskrit": "Bhujangasana"
+},
+{
+"id": "locust",
+"name": "Locust",
+"kind": "yoga",
+"focus": [
+"lowerBack",
+"upperBack"
+],
+"seconds": 20,
+"steps": [
+"Lie face down, arms by your sides.",
+"Lift your chest and legs a few inches.",
+"Keep your neck long."
+],
+"image": "superman",
+"symbol": "figure.flexibility",
+"sides": false,
+"level": 2,
+"avoid": [
+"lowerBack",
+"floor",
+"pregnancy"
+],
+"easier": "",
+"breath": "",
+"sanskrit": "Salabhasana"
+},
+{
+"id": "bridge-pose",
+"name": "Bridge",
+"kind": "yoga",
+"focus": [
+"hips",
+"lowerBack"
+],
+"seconds": 30,
+"steps": [
+"Lie on your back, knees bent, feet flat.",
+"Press into your feet and lift your hips.",
+"Lower slowly."
+],
+"image": "pelvic-tilt-into-bridge",
+"symbol": "figure.flexibility",
+"sides": false,
+"level": 1,
+"avoid": [
+"floor",
+"neck"
+],
+"easier": "",
+"breath": "",
+"sanskrit": "Setu Bandhasana"
+},
+{
+"id": "seated-forward-fold",
+"name": "Seated head-to-knee",
+"kind": "yoga",
+"focus": [
+"hamstrings",
+"lowerBack"
+],
+"seconds": 30,
+"steps": [
+"Sit with one leg straight, the other foot against your inner thigh.",
+"Fold forward from your hips over the straight leg."
+],
+"image": "seated-floor-hamstring-stretch",
+"symbol": "figure.flexibility",
+"sides": true,
+"level": 1,
+"avoid": [
+"floor"
+],
+"easier": "Sit on a folded blanket and bend your knee.",
+"breath": "",
+"sanskrit": "Janu Sirsasana"
+},
+{
+"id": "wide-leg-fold",
+"name": "Wide-legged seated fold",
+"kind": "yoga",
+"focus": [
+"hamstrings",
+"hips"
+],
+"seconds": 30,
+"steps": [
+"Sit with legs wide in a V.",
+"Walk your hands forward with a long back."
+],
+"image": "the-straddle",
+"symbol": "figure.flexibility",
+"sides": false,
+"level": 2,
+"avoid": [
+"floor"
+],
+"easier": "",
+"breath": "",
+"sanskrit": "Upavistha Konasana"
+},
+{
+"id": "seated-twist",
+"name": "Seated twist",
+"kind": "yoga",
+"focus": [
+"lowerBack",
+"upperBack"
+],
+"seconds": 30,
+"steps": [
+"Sit tall with one leg crossed over the other.",
+"Hug the knee and gently twist toward it."
+],
+"image": "dancers-stretch",
+"symbol": "figure.flexibility",
+"sides": true,
+"level": 1,
+"avoid": [
+"floor",
+"pregnancy"
+],
+"easier": "",
+"breath": "",
+"sanskrit": "Ardha Matsyendrasana"
+},
+{
+"id": "supine-twist",
+"name": "Reclined twist",
+"kind": "yoga",
+"focus": [
+"lowerBack",
+"relax"
+],
+"seconds": 40,
+"steps": [
+"Lie on your back.",
+"Bring one knee across your body toward the floor.",
+"Open your arms and look the other way if comfortable."
+],
+"image": "lying-crossover",
+"symbol": "figure.flexibility",
+"sides": true,
+"level": 1,
+"avoid": [
+"floor"
+],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "figure-four",
+"name": "Reclined figure four",
+"kind": "yoga",
+"focus": [
+"hips",
+"lowerBack"
+],
+"seconds": 40,
+"steps": [
+"Lie on your back, knees bent.",
+"Cross one ankle over the other knee.",
+"Pull the bottom thigh toward you."
+],
+"image": "lying-glute",
+"symbol": "figure.flexibility",
+"sides": true,
+"level": 1,
+"avoid": [
+"floor"
+],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+},
+{
+"id": "knees-to-chest",
+"name": "Knees to chest",
+"kind": "yoga",
+"focus": [
+"lowerBack",
+"relax"
+],
+"seconds": 40,
+"steps": [
+"Lie on your back.",
+"Hug both knees in, holding under the knees.",
+"Rock gently side to side."
+],
+"image": "hug-knees-to-chest",
+"symbol": "figure.flexibility",
+"sides": false,
+"level": 1,
+"avoid": [
+"floor"
+],
+"easier": "",
+"breath": "",
+"sanskrit": "Apanasana"
+},
+{
+"id": "legs-up-wall",
+"name": "Legs up the wall",
+"kind": "yoga",
+"focus": [
+"relax",
+"hamstrings"
+],
+"seconds": 90,
+"steps": [
+"Sit sideways next to a wall.",
+"Swing your legs up the wall as you lie back.",
+"Rest your arms by your sides."
+],
+"image": null,
+"symbol": "figure.cooldown",
+"sides": false,
+"level": 1,
+"avoid": [
+"floor"
+],
+"easier": "",
+"breath": "",
+"sanskrit": "Viparita Karani"
+},
+{
+"id": "corpse",
+"name": "Resting pose",
+"kind": "yoga",
+"focus": [
+"relax"
+],
+"seconds": 120,
+"steps": [
+"Lie on your back, legs relaxed, arms by your sides.",
+"Close your eyes and let your body feel heavy."
+],
+"image": null,
+"symbol": "figure.mind.and.body",
+"sides": false,
+"level": 1,
+"avoid": [
+"floor"
+],
+"easier": "Put a pillow under your knees.",
+"breath": "",
+"sanskrit": "Savasana"
+},
+{
+"id": "box-breathing",
+"name": "Box breathing",
+"kind": "breath",
+"focus": [
+"relax"
+],
+"seconds": 60,
+"steps": [
+"Breathe in for 4 counts.",
+"Hold for 4.",
+"Breathe out for 4.",
+"Hold for 4.",
+"Repeat."
+],
+"image": null,
+"symbol": "wind",
+"sides": false,
+"level": 1,
+"avoid": [],
+"easier": "",
+"breath": "",
+"sanskrit": ""
+}
+],
+"routines": [
+{
+"id": "morning",
+"name": "Morning wake-up",
+"minutes": 10,
+"style": "yoga",
+"detail": "Gentle standing and floor flow to start the day.",
+"moves": [
+"mountain",
+"upward-salute",
+"standing-side-bend",
+"cat-cow",
+"low-lunge",
+"downward-dog",
+"childs-pose",
+"seated-twist",
+"box-breathing"
+]
+},
+{
+"id": "evening",
+"name": "Evening wind-down",
+"minutes": 12,
+"style": "yoga",
+"detail": "Slow floor poses to help you relax before bed.",
+"moves": [
+"childs-pose",
+"cat-cow",
+"figure-four",
+"supine-twist",
+"knees-to-chest",
+"legs-up-wall",
+"box-breathing",
+"corpse"
+]
+},
+{
+"id": "beginner-yoga",
+"name": "Beginner yoga",
+"minutes": 15,
+"style": "yoga",
+"detail": "The basic poses, with easier options for each.",
+"moves": [
+"mountain",
+"upward-salute",
+"chair-pose",
+"warrior-two",
+"tree",
+"cat-cow",
+"childs-pose",
+"cobra",
+"bridge-pose",
+"seated-forward-fold",
+"supine-twist",
+"corpse"
+]
+},
+{
+"id": "desk-reset",
+"name": "Desk-day reset",
+"minutes": 8,
+"style": "stretch",
+"detail": "Chair-friendly stretches for neck, back and hips.",
+"moves": [
+"shoulder-circles",
+"side-neck-stretch",
+"spinal-stretch",
+"seated-glute",
+"upper-back-stretch",
+"overhead-lat",
+"box-breathing"
+]
+},
+{
+"id": "hips-back",
+"name": "Hips and lower back",
+"minutes": 10,
+"style": "stretch",
+"detail": "Eases tight hips and a stiff lower back.",
+"moves": [
+"standing-hip-circles",
+"cat-cow",
+"low-lunge",
+"childs-pose",
+"figure-four",
+"supine-twist",
+"knees-to-chest"
+]
+},
+{
+"id": "recovery",
+"name": "Recovery day",
+"minutes": 20,
+"style": "yoga",
+"detail": "Light movement and long holds for rest days.",
+"moves": [
+"march",
+"cat-cow",
+"low-lunge",
+"half-split",
+"downward-dog",
+"childs-pose",
+"bridge-pose",
+"figure-four",
+"supine-twist",
+"legs-up-wall",
+"corpse"
+]
+}
+]
+}

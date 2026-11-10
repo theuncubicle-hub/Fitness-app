@@ -7,6 +7,7 @@ struct DailyTargets {
     var carbsG: Int
     var fatG: Int
     var maintenance: Int
+    var fiberG: Int = 25
 
     static func make(profile: UserProfile, currentWeightKg: Double?) -> DailyTargets {
         let weight = currentWeightKg ?? profile.startWeightKg
@@ -20,12 +21,24 @@ struct DailyTargets {
         let floor: Double = profile.sex == .male ? 1500 : 1200
         let calories = profile.calorieOverride.map(Double.init) ?? max(floor, daily)
         let rounded = Int((calories / 10).rounded() * 10)
+        let fiber = max(21, Int((Double(rounded) / 1000 * 14).rounded()))
+        if profile.useCoachMacros, let a = profile.assessment {
+            // Protein by body weight; fat at 30%; the rest from carbs.
+            let ref = NutritionCoach.referenceWeight(weightKg: weight, heightCm: profile.heightCm)
+            var protein = ref * NutritionCoach.proteinPerKg(a, age: Int(age))
+            protein = min(protein, Double(rounded) * 0.4 / 4)
+            let fat = Double(rounded) * 0.30 / 9
+            let carbs = max(0, (Double(rounded) - protein * 4 - fat * 9) / 4)
+            return DailyTargets(calories: rounded, proteinG: Int(protein.rounded()), carbsG: Int(carbs.rounded()),
+                                fatG: Int(fat.rounded()), maintenance: Int(maintenance.rounded()), fiberG: fiber)
+        }
         return DailyTargets(
             calories: rounded,
             proteinG: Int((Double(rounded) * profile.proteinPct / 4).rounded()),
             carbsG: Int((Double(rounded) * profile.carbsPct / 4).rounded()),
             fatG: Int((Double(rounded) * profile.fatPct / 9).rounded()),
-            maintenance: Int(maintenance.rounded())
+            maintenance: Int(maintenance.rounded()),
+            fiberG: fiber
         )
     }
 }
