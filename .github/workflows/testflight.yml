@@ -1,6 +1,4 @@
 # Builds the app, then Apple's cloud signing signs it during the upload.
-# The archive is signed "locally" (no certificate) only so the Apple Health
-# permission is carried into the final app.
 # Run it by hand: Actions tab → "Send to TestFlight" → Run workflow.
 #
 # Needs these repository secrets (Settings → Secrets and variables → Actions):
@@ -69,16 +67,22 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/Balance.xcarchive" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY="-" \
-            DEVELOPMENT_TEAM="" \
-            PROVISIONING_PROFILE_SPECIFIER="" \
-            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|BUILD|ARCHIVE" || true
           if ! grep -q "ARCHIVE SUCCEEDED" "$RUNNER_TEMP/archive.log"; then
             grep -E "error:|requires a provisioning profile|No profiles|Signing for" "$RUNNER_TEMP/archive.log" | sort -u | head -20 | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           fi
+
+      # The archive is unsigned. Xcode refuses "Sign to Run Locally" for device
+      # builds, so attach the Apple Health permission with codesign directly.
+      # Apple's cloud signing keeps it when it re-signs during the upload.
+      - name: Attach Apple Health permission
+        run: |
+          app="$RUNNER_TEMP/Balance.xcarchive/Products/Applications/Balance.app"
+          watch=$(find "$app/Watch" -maxdepth 1 -name "*.app" | head -1)
+          codesign --force --sign - --entitlements BalanceWatch/BalanceWatch.entitlements "$watch"
+          codesign --force --sign - --entitlements Balance/Balance.entitlements "$app"
 
       - name: Check Apple Health permission is in the build
         run: |
