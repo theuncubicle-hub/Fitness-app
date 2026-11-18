@@ -38,7 +38,7 @@ final class CoachChat {
 
     init() { status = Self.currentStatus() }
 
-    static func currentStatus() -> CoachAIStatus {
+    nonisolated static func currentStatus() -> CoachAIStatus {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
             switch SystemLanguageModel.default.availability {
