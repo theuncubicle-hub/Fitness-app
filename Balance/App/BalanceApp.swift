@@ -16,6 +16,19 @@ struct BalanceApp: App {
         }
         WatchLink.shared.activate()
         FoodDatabase.shared.loadIfNeeded()
+        // Wake for new steps (even in the background) so the widgets stay current.
+        let container = self.container
+        Task { @MainActor in
+            let context = container.mainContext
+            guard let profile = try? context.fetch(FetchDescriptor<UserProfile>()).first, profile.healthEnabled else { return }
+            HealthManager.shared.isEnabled = true
+            HealthManager.shared.watchSteps {
+                Task { @MainActor in
+                    await Walking.refreshSteps(context)
+                    WidgetSync.update(context)
+                }
+            }
+        }
     }
 
     var body: some Scene {

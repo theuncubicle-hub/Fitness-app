@@ -88,6 +88,9 @@ jobs:
           app="$RUNNER_TEMP/Balance.xcarchive/Products/Applications/Balance.app"
           watch=$(find "$app/Watch" -maxdepth 1 -name "*.app" | head -1)
           codesign --force --sign - --entitlements BalanceWatch/BalanceWatch.entitlements "$watch"
+          for ext in "$app"/PlugIns/*.appex; do
+            [ -e "$ext" ] && codesign --force --sign - --entitlements BalanceWidgets/BalanceWidgets.entitlements "$ext"
+          done
           codesign --force --sign - --entitlements Balance/Balance.entitlements "$app"
 
       - name: Check Apple Health permission is in the build

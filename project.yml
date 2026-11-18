@@ -24,13 +24,17 @@ targets:
         type: folder
         buildPhase: resources
       - path: Shared
+      - path: WidgetShared
     dependencies:
       - target: BalanceWatch
+      - target: BalanceWidgets
     entitlements:
       path: Balance/Balance.entitlements
       properties:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
+        com.apple.developer.healthkit.background-delivery: true
+        com.apple.security.application-groups: [group.com.theuncubicle.fitness]
     info:
       path: Balance/Info.plist
       properties:
@@ -44,6 +48,12 @@ targets:
         NSCameraUsageDescription: Balance uses the camera to scan food barcodes and nutrition labels. Photos are read on your iPhone and aren't saved.
         NSHealthShareUsageDescription: Balance reads your weight, steps, active calories and workouts from Apple Health so your daily numbers stay accurate.
         NSHealthUpdateUsageDescription: Balance saves the food, weight and workouts you log to Apple Health.
+        NSMotionUsageDescription: Balance uses motion data to count your steps and pace during guided walks.
+        NSSupportsLiveActivities: true
+        UIBackgroundModes: [audio]
+        CFBundleURLTypes:
+          - CFBundleURLName: com.theuncubicle.fitness
+            CFBundleURLSchemes: [balance]
         ITSAppUsesNonExemptEncryption: false
     settings:
       base:
@@ -83,5 +93,31 @@ targets:
         TARGETED_DEVICE_FAMILY: "4"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
+
+  # Home Screen and Lock Screen widgets, Control Center buttons and the Live Activity.
+  BalanceWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: BalanceWidgets
+      - path: WidgetShared
+    entitlements:
+      path: BalanceWidgets/BalanceWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.theuncubicle.fitness]
+    info:
+      path: BalanceWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Balance
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.theuncubicle.fitness.widgets
+        TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
         SKIP_INSTALL: YES

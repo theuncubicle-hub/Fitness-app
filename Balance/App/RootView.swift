@@ -17,7 +17,15 @@ struct RootView: View {
         .onAppear(perform: syncHealthFlag)
         .onChange(of: profiles.first?.healthEnabled) { _, _ in syncHealthFlag() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await importLatestWeight() } }
+            if phase == .active {
+                Task {
+                    await importLatestWeight()
+                    await Walking.refreshSteps(context)
+                    WidgetSync.update(context)
+                }
+            } else if phase == .background {
+                WidgetSync.update(context)
+            }
         }
     }
 
@@ -65,6 +73,10 @@ struct MainTabs: View {
     @State private var presenter = WorkoutPresenter()
     @State private var showAssessment = false
     @AppStorage("assessmentPrompted") private var assessmentPrompted = false
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var showLogFood = false
+    @State private var walkLaunch: WalkProgram?
+    @Query(sort: \WeightEntry.date, order: .reverse) private var weights: [WeightEntry]
     private let watch = WatchLink.shared
 
     var body: some View {
@@ -112,6 +124,17 @@ struct MainTabs: View {
                 .presentationDetents([.medium, .large])
         }
         .fullScreenCover(isPresented: $showAssessment) { AssessmentFlow(profile: profile) }
+        .sheet(isPresented: $showLogFood) { AddFoodView(day: Date().startOfDay, meal: Meal.now) }
+        .fullScreenCover(item: $walkLaunch) { p in
+            let data = Walking.load(context)
+            WalkSessionView(model: WalkSessionModel(program: p, metric: profile.usesMetric,
+                                                    bodyWeightKg: weights.first?.kg ?? profile.startWeightKg, firstName: profile.name,
+                                                    stepsToday: Walking.steps(on: Date(), data), stepGoal: data.stepGoal))
+        }
+        .onOpenURL { url in if let route = AppRoute(url: url) { open(route) } }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, let route = WidgetSync.takePendingRoute() { open(route) }
+        }
         .onAppear {
             if profile.assessment == nil && !assessmentPrompted {
                 assessmentPrompted = true
@@ -125,10 +148,29 @@ struct MainTabs: View {
                 let workout = Workout(name: "Workout")
                 workout.recordedByWatch = true
                 context.insert(workout)
+                LiveActivities.startWorkout(name: workout.name)
             } else {
                 activeWorkouts.first?.recordedByWatch = true
             }
             presenter.isPresented = true
+        }
+    }
+}
+
+extension MainTabs {
+    /// Opens the screen a widget, control or link asked for.
+    func open(_ route: AppRoute) {
+        switch route {
+        case .today: tab = .today
+        case .logFood:
+            tab = .today
+            showLogFood = true
+        case .startWalk:
+            let data = Walking.load(context)
+            let id = Walking.suggested(data, assessment: profile.assessment)
+            walkLaunch = WalkPrograms.program(id, level: profile.assessment?.level ?? .completeBeginner)
+        case .workout:
+            if !activeWorkouts.isEmpty { presenter.isPresented = true } else { tab = .train }
         }
     }
 }

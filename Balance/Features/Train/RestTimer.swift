@@ -42,17 +42,20 @@ final class RestTimer {
     func stop() {
         task?.cancel()
         endsAt = nil
+        Task { @MainActor in LiveActivities.workoutRest(until: nil) }
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [notificationID])
     }
 
     private func schedule(until end: Date) {
         endsAt = end
+        Task { @MainActor in LiveActivities.workoutRest(until: end) }
         task?.cancel()
         task = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow))
             guard !Task.isCancelled, let self else { return }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             self.endsAt = nil
+            LiveActivities.workoutRest(until: nil)
         }
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [notificationID])

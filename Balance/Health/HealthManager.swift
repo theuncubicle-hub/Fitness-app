@@ -24,6 +24,7 @@ final class HealthManager {
         var set = Set<HKSampleType>(nutritionTypes.map { HKQuantityType($0) })
         set.insert(HKQuantityType(.bodyMass))
         set.insert(HKQuantityType(.activeEnergyBurned))
+        set.insert(HKQuantityType(.distanceWalkingRunning))
         set.insert(HKObjectType.workoutType())
         return set
     }
@@ -137,6 +138,64 @@ final class HealthManager {
     func activeCalories(on day: Date) async -> Double { await sum(.activeEnergyBurned, unit: .kilocalorie(), on: day) }
     func steps(on day: Date) async -> Double { await sum(.stepCount, unit: .count(), on: day) }
 
+    /// Steps per day for the last `days` days, keyed "yyyy-MM-dd".
+    func dailySteps(days: Int) async -> [String: Int] {
+        guard isEnabled, isAvailable else { return [:] }
+        let end = Date()
+        let start = end.startOfDay.adding(days: -(days - 1))
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: end)
+        let descriptor = HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(type: HKQuantityType(.stepCount), predicate: predicate),
+            options: .cumulativeSum, anchorDate: start, intervalComponents: DateComponents(day: 1))
+        guard let collection = try? await descriptor.result(for: store) else { return [:] }
+        var out: [String: Int] = [:]
+        collection.enumerateStatistics(from: start, to: end) { stats, _ in
+            out[Walking.key(stats.startDate)] = Int(stats.sumQuantity()?.doubleValue(for: .count()) ?? 0)
+        }
+        return out
+    }
+
+    /// Wakes the app when new steps arrive so widgets stay current.
+    func watchSteps(onChange: @escaping () -> Void) {
+        guard isEnabled, isAvailable else { return }
+        let type = HKQuantityType(.stepCount)
+        let query = HKObserverQuery(sampleType: type, predicate: nil) { _, completion, _ in
+            onChange()
+            completion()
+        }
+        store.execute(query)
+        store.enableBackgroundDelivery(for: type, frequency: .hourly) { _, _ in }
+    }
+
+    /// Saves a phone-tracked guided walk (the watch saves its own when it's used).
+    func saveWalk(start: Date, end: Date, distanceM: Double, kcal: Double, indoor: Bool, name: String) {
+        guard isEnabled, isAvailable, end > start else { return }
+        let config = HKWorkoutConfiguration()
+        config.activityType = .walking
+        config.locationType = indoor ? .indoor : .outdoor
+        let builder = HKWorkoutBuilder(healthStore: store, configuration: config, device: .local())
+        Task {
+            do {
+                try await builder.beginCollection(at: start)
+                var samples: [HKSample] = []
+                if kcal > 0 {
+                    samples.append(HKQuantitySample(type: HKQuantityType(.activeEnergyBurned),
+                                                    quantity: HKQuantity(unit: .kilocalorie(), doubleValue: kcal), start: start, end: end))
+                }
+                if distanceM > 0 {
+                    samples.append(HKQuantitySample(type: HKQuantityType(.distanceWalkingRunning),
+                                                    quantity: HKQuantity(unit: .meter(), doubleValue: distanceM), start: start, end: end))
+                }
+                if !samples.isEmpty { try await builder.addSamples(samples) }
+                try await builder.addMetadata([HKMetadataKeyWorkoutBrandName: "Balance", "BalanceWorkoutName": name])
+                try await builder.endCollection(at: end)
+                _ = try await builder.finishWorkout()
+            } catch {
+                builder.discardWorkout()
+            }
+        }
+    }
+
     // MARK: Workouts
 
     /// Saves a workout that was tracked on the phone only (the watch saves its own).
@@ -167,11 +226,11 @@ final class HealthManager {
     }
 
     /// Opens the workout app on her Apple Watch.
-    func startWatchWorkout() {
+    func startWatchWorkout(activity: HKWorkoutActivityType = .traditionalStrengthTraining, indoor: Bool = true) {
         guard isEnabled, isAvailable else { return }
         let config = HKWorkoutConfiguration()
-        config.activityType = .traditionalStrengthTraining
-        config.locationType = .indoor
+        config.activityType = activity
+        config.locationType = indoor ? .indoor : .outdoor
         store.startWatchApp(with: config) { _, _ in }
     }
 }

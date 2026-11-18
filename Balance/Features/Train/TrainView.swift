@@ -34,6 +34,8 @@ struct TrainView: View {
                         }
                     }
 
+                    WalkingCard(profile: profile)
+
                     Button { start(nil) } label: {
                         Label("Start empty workout", systemImage: "plus")
                     }

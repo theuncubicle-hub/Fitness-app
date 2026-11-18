@@ -67,6 +67,7 @@ enum Coach {
             }
         }
         HealthManager.shared.startWatchWorkout()
+        LiveActivities.startWorkout(name: workout.name)
         WatchLink.shared.send(title: workout.name)
         return workout
     }
@@ -149,6 +150,7 @@ enum Coach {
         }
         for n in notes.reversed() { plan.notes.insert(n, at: 0) }
         save(plan, in: context)
+        WidgetSync.update(context)
         return notes
     }
 

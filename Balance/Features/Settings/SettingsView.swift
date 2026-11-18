@@ -59,6 +59,16 @@ struct SettingsView: View {
                     Toggle("Add exercise calories to budget", isOn: $profile.addExerciseCalories)
                 }
 
+                Section {
+                    Toggle("Hide numbers on Lock Screen", isOn: Binding(
+                        get: { AppGroup.defaults.bool(forKey: AppGroup.hideOnLockKey) },
+                        set: { AppGroup.defaults.set($0, forKey: AppGroup.hideOnLockKey); WidgetSync.update(context) }))
+                } header: {
+                    Text("Widgets")
+                } footer: {
+                    Text("Add Balance widgets from your Home Screen or Lock Screen: touch and hold, tap Edit, then Add Widget. Control Center buttons are under Add a Control.")
+                }
+
                 Section("Units") {
                     Picker("Weight", selection: $profile.usesMetric) {
                         Text("Pounds").tag(false)

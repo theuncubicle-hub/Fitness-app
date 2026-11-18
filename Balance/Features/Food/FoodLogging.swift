@@ -16,6 +16,7 @@ enum FoodLog {
         entry.apply(food, multiplier: multiplier, amountLabel: amountLabel)
         context.insert(entry)
         HealthManager.shared.save(food: entry)
+        Task { @MainActor in WidgetSync.update(context) }
         return entry
     }
 
@@ -23,12 +24,14 @@ enum FoodLog {
         entry.meal = meal
         entry.apply(food, multiplier: multiplier, amountLabel: amountLabel)
         HealthManager.shared.save(food: entry)
+        if let context = entry.modelContext { Task { @MainActor in WidgetSync.update(context) } }
     }
 
     static func delete(_ entry: FoodEntry, in context: ModelContext) {
         let id = entry.id
         context.delete(entry)
         Task { await HealthManager.shared.deleteFood(id: id) }
+        Task { @MainActor in WidgetSync.update(context) }
     }
 
     static func copy(_ entries: [FoodEntry], to day: Date, meal: Meal, in context: ModelContext) {
