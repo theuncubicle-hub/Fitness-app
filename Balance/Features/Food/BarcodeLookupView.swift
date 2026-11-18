@@ -11,6 +11,7 @@ struct BarcodeLookupView: View {
     @State private var status: Status = .scanning
     @State private var manualCode = ""
     @State private var createFor: String?
+    @State private var labelFor: String?
 
     enum Status: Equatable { case scanning, looking(String), failed(String, String) }
 
@@ -38,6 +39,12 @@ struct BarcodeLookupView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .sheet(item: Binding(get: { labelFor.map { IdentifiedCode(code: $0) } }, set: { labelFor = $0?.code })) { item in
+                LabelScanView(barcode: item.code) { draft in
+                    labelFor = nil
+                    onFound(draft)
+                }
+            }
             .sheet(item: Binding(get: { createFor.map { IdentifiedCode(code: $0) } }, set: { createFor = $0?.code })) { item in
                 CreateFoodView(initialName: "", barcode: item.code) { draft in
                     createFor = nil
@@ -61,7 +68,8 @@ struct BarcodeLookupView: View {
                 Text(message).font(.subheadline).multilineTextAlignment(.center)
                 HStack {
                     Button("Scan again") { status = .scanning }.buttonStyle(.soft)
-                    Button("Add it myself") { createFor = code }.buttonStyle(.soft)
+                    Button("Scan the label") { labelFor = code }.buttonStyle(.soft)
+                    Button("Type it in") { createFor = code }.buttonStyle(.soft)
                 }
             }
             HStack {

@@ -14,6 +14,8 @@ struct AddFoodView: View {
     @State private var scope: Scope = .recent
     @State private var path: [FoodDraft] = []
     @State private var showScanner = false
+    @State private var showLabelScan = false
+    @State private var showHomemade = false
     @State private var showQuickAdd = false
     @State private var showCreate = false
     @State private var loggedCount = 0
@@ -103,7 +105,18 @@ struct AddFoodView: View {
                 }
             }
             .navigationDestination(for: FoodDraft.self) { food in
-                FoodDetailView(food: food, meal: meal, day: day) { loggedCount += 1 }
+                FoodDetailView(food: food, meal: meal, day: day, onReplace: { new in
+                    if let i = path.lastIndex(where: { $0.key == food.key }) { path[i] = new }
+                }) { loggedCount += 1 }
+            }
+            .sheet(isPresented: $showLabelScan) {
+                LabelScanView { draft in
+                    showLabelScan = false
+                    path.append(draft)
+                }
+            }
+            .fullScreenCover(isPresented: $showHomemade) {
+                HomemadeMealView(meal: meal, day: day) { loggedCount += 1 }
             }
             .sheet(isPresented: $showScanner) {
                 BarcodeLookupView { found in
@@ -136,10 +149,16 @@ struct AddFoodView: View {
     }
 
     private var actions: some View {
-        HStack(spacing: 10) {
-            actionTile("Scan", symbol: "barcode.viewfinder") { showScanner = true }
-            actionTile("Quick add", symbol: "bolt") { showQuickAdd = true }
-            actionTile("Create", symbol: "square.and.pencil") { showCreate = true }
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                actionTile("Barcode", symbol: "barcode.viewfinder") { showScanner = true }
+                actionTile("Label", symbol: "doc.text.viewfinder") { showLabelScan = true }
+                actionTile("Homemade", symbol: "frying.pan") { showHomemade = true }
+            }
+            HStack(spacing: 10) {
+                actionTile("Quick add", symbol: "bolt") { showQuickAdd = true }
+                actionTile("Create", symbol: "square.and.pencil") { showCreate = true }
+            }
         }
     }
 

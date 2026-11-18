@@ -9,15 +9,19 @@ struct FoodDetailView: View {
     var entry: FoodEntry? = nil
     var initialMultiplier: Double = 1
     var onLogged: () -> Void = {}
+    /// Lets the screen swap in corrected numbers after a label scan.
+    var onReplace: ((FoodDraft) -> Void)? = nil
 
     @Environment(\.modelContext) private var context
+    @State private var showLabelScan = false
     @Environment(\.dismiss) private var dismiss
     @State private var option: ServingOption
     @State private var amount: Double
 
     init(food: FoodDraft, meal: Meal, day: Date, entry: FoodEntry? = nil, initialMultiplier: Double = 1,
-         onLogged: @escaping () -> Void = {}) {
+         onReplace: ((FoodDraft) -> Void)? = nil, onLogged: @escaping () -> Void = {}) {
         self.food = food
+        self.onReplace = onReplace
         self.day = day
         self.entry = entry
         self.initialMultiplier = initialMultiplier
@@ -173,7 +177,21 @@ struct FoodDetailView: View {
             if food.source == .usda {
                 Text("Source: USDA FoodData Central").font(.caption2).foregroundStyle(.tertiary).padding(.top, 8)
             } else if food.source == .barcode {
-                Text("Source: Open Food Facts").font(.caption2).foregroundStyle(.tertiary).padding(.top, 8)
+                Text("Source: Open Food Facts (shared online database; numbers can be wrong)").font(.caption2).foregroundStyle(.tertiary).padding(.top, 8)
+            }
+            if onReplace != nil && food.source != .usda {
+                Button {
+                    showLabelScan = true
+                } label: {
+                    Label("Numbers look off? Scan the label", systemImage: "doc.text.viewfinder").font(.subheadline.weight(.semibold))
+                }
+                .padding(.top, 10)
+                .sheet(isPresented: $showLabelScan) {
+                    LabelScanView(prefill: food, barcode: food.barcode) { draft in
+                        showLabelScan = false
+                        onReplace?(draft)
+                    }
+                }
             }
         }
         .card(padding: 14)
