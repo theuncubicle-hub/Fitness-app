@@ -26,7 +26,8 @@ enum WorkoutActions {
             }
         }
         HealthManager.shared.startWatchWorkout()
-        LiveActivities.startWorkout(name: workout.name)
+        let activityName = workout.name
+        Task { @MainActor in LiveActivities.startWorkout(name: activityName) }
         WatchLink.shared.send(title: workout.name)
         return workout
     }
@@ -58,7 +59,7 @@ enum WorkoutActions {
     /// Ends the workout, keeps only completed sets and saves to Apple Health.
     static func finish(_ workout: Workout, bodyWeightKg: Double, in context: ModelContext) {
         RestTimer.shared.stop()
-        LiveActivities.endWorkout()
+        Task { @MainActor in LiveActivities.endWorkout() }
         for exercise in workout.exercises {
             for set in exercise.sets where !set.isDone { context.delete(set) }
             if !exercise.sets.contains(where: \.isDone) { context.delete(exercise) }
@@ -82,7 +83,7 @@ enum WorkoutActions {
 
     static func discard(_ workout: Workout, in context: ModelContext) {
         RestTimer.shared.stop()
-        LiveActivities.endWorkout()
+        Task { @MainActor in LiveActivities.endWorkout() }
         if WatchLink.shared.isConnected { WatchLink.shared.endWatchWorkout() }
         context.delete(workout)
         try? context.save()
