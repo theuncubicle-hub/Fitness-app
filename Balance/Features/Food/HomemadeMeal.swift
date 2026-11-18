@@ -1,7 +1,5 @@
-import PhotosUI
 import SwiftData
 import SwiftUI
-import Vision
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -182,7 +180,7 @@ struct AIIngredient {
 
 enum RecipeAI {
     /// Uses the on-device model to turn a description into ingredients with amounts. Nil if unavailable.
-    static func parse(_ description: String, photoHints: [String]) async -> (ingredients: [RecipeIngredient], servings: Int)? {
+    static func parse(_ description: String) async -> (ingredients: [RecipeIngredient], servings: Int)? {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *), CoachChat.currentStatus() == .available {
             let session = LanguageModelSession(instructions: """
@@ -190,8 +188,7 @@ enum RecipeAI {
             Use the amounts the person gives. When an amount isn't given, estimate a typical home-cooking amount and mark it estimated. \
             Don't add ingredients the person didn't mention, except cooking oil if they say something was fried.
             """)
-            var prompt = "Meal: \(description)"
-            if !photoHints.isEmpty { prompt += "\nThe photo looks like it contains: \(photoHints.joined(separator: ", "))." }
+            let prompt = "Meal: \(description)"
             do {
                 let result = try await session.respond(to: prompt, generating: AIMeal.self).content
                 let items = result.ingredients.map {
@@ -208,29 +205,9 @@ enum RecipeAI {
     }
 }
 
-enum MealPhoto {
-    /// Food-related things Apple's on-device image classifier sees in the photo.
-    static func hints(_ image: UIImage) async -> [String] {
-        guard let cg = image.scaled(maxSide: 1024).cgImage else { return [] }
-        let orientation = image.cgOrientation
-        let ignore: Set<String> = ["food", "dish", "meal", "foodware", "tableware", "plate", "bowl", "structure", "table", "utensil", "people", "adult"]
-        return await withCheckedContinuation { cont in
-            DispatchQueue.global(qos: .userInitiated).async {
-                let request = VNClassifyImageRequest()
-                try? VNImageRequestHandler(cgImage: cg, orientation: orientation).perform([request])
-                let labels = (request.results ?? [])
-                    .filter { $0.confidence > 0.3 && !ignore.contains($0.identifier) }
-                    .prefix(6)
-                    .map { $0.identifier.replacingOccurrences(of: "_", with: " ") }
-                cont.resume(returning: Array(labels))
-            }
-        }
-    }
-}
-
 // MARK: - Screen
 
-/// Log a home-cooked meal: describe it (and optionally snap a photo), check the ingredients, log your portion.
+/// Log a home-cooked meal or snack: describe it, check the ingredients, log your portion.
 struct HomemadeMealView: View {
     let meal: Meal
     let day: Date
@@ -240,10 +217,6 @@ struct HomemadeMealView: View {
 
     @State private var title = ""
     @State private var description = ""
-    @State private var photo: UIImage?
-    @State private var photoItem: PhotosPickerItem?
-    @State private var showCamera = false
-    @State private var hints: [String] = []
     @State private var ingredients: [RecipeIngredient] = []
     @State private var servingsMade: Double = 4
     @State private var servingsEaten: Double = 1
@@ -258,6 +231,7 @@ struct HomemadeMealView: View {
         self.day = day
         self.onLogged = onLogged
         _logMeal = State(initialValue: meal)
+        _servingsMade = State(initialValue: meal == .snacks ? 1 : 4)
     }
 
     private func total(_ f: (RecipeIngredient) -> Double) -> Double { ingredients.reduce(0) { $0 + f($1) } }
@@ -280,18 +254,9 @@ struct HomemadeMealView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .screenBackground()
-            .navigationTitle("Homemade meal")
+            .navigationTitle("Homemade food")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-            .fullScreenCover(isPresented: $showCamera) {
-                CameraPicker { img in setPhoto(img) }.ignoresSafeArea()
-            }
-            .onChange(of: photoItem) { _, item in
-                guard let item else { return }
-                Task {
-                    if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) { setPhoto(img) }
-                }
-            }
             .sheet(item: $editing) { ing in
                 NavigationStack {
                     IngredientEditor(ingredient: ing) { updated in
@@ -308,45 +273,14 @@ struct HomemadeMealView: View {
 
     private var describeCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                Group {
-                    if let photo {
-                        Image(uiImage: photo).resizable().scaledToFill()
-                    } else {
-                        Image(systemName: "camera").font(.title2).foregroundStyle(Color.accentColor)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.accentColor.opacity(0.1))
-                    }
-                }
-                .frame(width: 84, height: 84)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                VStack(alignment: .leading, spacing: 8) {
-                    TextField("Name it, e.g. Loaded potato skillet", text: $title).font(.headline)
-                    HStack(spacing: 8) {
-                        Button("Take photo") { showCamera = true }.buttonStyle(.soft)
-                        PhotosPicker(selection: $photoItem, matching: .images) { Image(systemName: "photo") }.buttonStyle(.soft)
-                    }
-                }
-            }
-            if !hints.isEmpty {
-                Text("The photo looks like it has:").font(.caption).foregroundStyle(.secondary)
-                FlowLayout(spacing: 6) {
-                    ForEach(hints, id: \.self) { h in
-                        Button { description += (description.isEmpty ? "" : ", ") + h } label: {
-                            Label(h, systemImage: "plus").font(.caption.weight(.medium))
-                                .padding(.horizontal, 10).padding(.vertical, 6)
-                                .background(Color.cardRaised, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
+            TextField("Name it, e.g. Loaded potato skillet or trail mix", text: $title).font(.headline)
             Text("What's in it?").font(.subheadline.weight(.semibold))
             TextField("1 lb ground beef, 3 potatoes chopped, 1 cup shredded cheddar, 1/4 cup bacon bits",
                       text: $description, axis: .vertical)
                 .lineLimit(3...6)
                 .padding(10)
                 .background(Color.cardRaised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            Text("Amounts for the whole dish work best. Tap the mic on the keyboard to say it instead. Missing amounts get a typical estimate you can fix.")
+            Text("Amounts for the whole batch work best. Tap the mic on the keyboard to say it instead. Missing amounts get a typical estimate you can fix.")
                 .font(.caption).foregroundStyle(.secondary)
             Button {
                 Task { await calculate() }
@@ -401,7 +335,7 @@ struct HomemadeMealView: View {
     private var portionCard: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("The whole dish made")
+                Text("The whole batch made")
                 Spacer()
                 stepper($servingsMade, step: 1, min: 1)
                 Text("servings").foregroundStyle(.secondary)
@@ -462,17 +396,12 @@ struct HomemadeMealView: View {
 
     // MARK: Actions
 
-    private func setPhoto(_ img: UIImage) {
-        photo = img
-        Task { hints = await MealPhoto.hints(img) }
-    }
-
     private func calculate() async {
         working = true
         defer { working = false }
         FoodDatabase.shared.loadIfNeeded()
         var parsed: [RecipeIngredient]
-        if let ai = await RecipeAI.parse(description, photoHints: hints) {
+        if let ai = await RecipeAI.parse(description) {
             parsed = ai.ingredients
             usedAI = true
             if ai.servings > 0 { servingsMade = Double(ai.servings) }

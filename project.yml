@@ -41,7 +41,7 @@ targets:
           UIColorName: LaunchBackground
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-        NSCameraUsageDescription: Balance uses the camera to scan food barcodes and nutrition labels and to photograph your meals. Photos are processed on your iPhone.
+        NSCameraUsageDescription: Balance uses the camera to scan food barcodes and nutrition labels. Photos are read on your iPhone and aren't saved.
         NSHealthShareUsageDescription: Balance reads your weight, steps, active calories and workouts from Apple Health so your daily numbers stay accurate.
         NSHealthUpdateUsageDescription: Balance saves the food, weight and workouts you log to Apple Health.
         ITSAppUsesNonExemptEncryption: false
