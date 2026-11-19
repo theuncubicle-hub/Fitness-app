@@ -43,6 +43,9 @@ struct SettingsView: View {
                     NavigationLink { EquipmentListView(profile: profile) } label: {
                         Label("Equipment and places", systemImage: "dumbbell")
                     }
+                    NavigationLink { CardioGearView(metric: profile.usesMetric) } label: {
+                        Label("Cardio machines at home", systemImage: "figure.walk.treadmill")
+                    }
                 } header: {
                     Text("Training")
                 } footer: {

@@ -196,10 +196,16 @@ enum Walking {
     }
 
     /// Which guided walk to suggest next.
-    static func suggested(_ data: WalkingData, assessment: Assessment?) -> String {
+    static func suggested(_ data: WalkingData, assessment: Assessment?, gear: CardioGear = CardioGear()) -> String {
         if let a = assessment, a.balance == .hard || a.avoid.contains(.balanceWork) { return "chair" }
         let done = data.sessions.suffix(3).map(\.programID)
-        let rotation = assessment?.place == .gym ? ["interval", "treadmill", "brisk", "mindful"] : ["interval", "brisk", "indoor", "mindful"]
+        var rotation = assessment?.place == .gym ? ["interval", "treadmill", "brisk", "mindful"] : ["interval", "brisk", "indoor", "mindful"]
+        // Her own machines first: they're the easiest to use on any day.
+        if gear.has(.walkingPad) { rotation.insert("walkingpad", at: 1) }
+        if gear.has(.treadmill) && !rotation.contains("treadmill") { rotation.insert("treadmill", at: 1) }
+        for (kind, id) in [(EquipmentKind.exerciseBike, "bike"), (.rower, "rower"), (.elliptical, "elliptical")] where gear.has(kind) {
+            rotation.insert(id, at: min(3, rotation.count))
+        }
         return rotation.first { !done.contains($0) } ?? "interval"
     }
 

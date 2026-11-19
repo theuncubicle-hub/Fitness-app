@@ -14,6 +14,7 @@ struct AssessmentFlow: View {
     @State private var gymEquipment: Set<String> = Set(EquipmentKind.fullGym.map(\.rawValue))
     @State private var dumbbellMax: Double = 0
     @State private var builtPlan: TrainingPlan?
+    @State private var gear = CardioGear()
 
     private enum Step: Int, CaseIterable { case goal, experience, experience2, schedule, body, place, equipment, health, nutrition, result }
     private var current: Step { Step(rawValue: step) ?? .goal }
@@ -174,7 +175,7 @@ struct AssessmentFlow: View {
             header("Your equipment", "Pick what you have. Your workouts will only use these.")
             if showsHome {
                 Text(a.place == .outdoors ? "What can you bring or use outside?" : "At home").font(.headline)
-                EquipmentPicker(selection: $homeEquipment)
+                EquipmentPicker(selection: $homeEquipment, groups: [.free, .machines])
                 if homeEquipment.contains(EquipmentKind.dumbbells.rawValue) || homeEquipment.contains(EquipmentKind.adjustableDumbbells.rawValue) {
                     WeightInput(label: "Heaviest dumbbell", kg: $dumbbellMax, metric: profile.usesMetric).card()
                 }
@@ -182,6 +183,10 @@ struct AssessmentFlow: View {
                     Text("No equipment is fine. You'll get bodyweight workouts.").font(.footnote).foregroundStyle(.secondary)
                 }
             }
+            Text("Cardio machines at home").font(.headline).padding(.top, 8)
+            Text("A treadmill, walking pad, bike, rower? Your guided walks and cardio will use them.")
+                .font(.footnote).foregroundStyle(.secondary)
+            CardioGearEditor(gear: $gear, metric: profile.usesMetric)
             if showsGym {
                 Text("At the gym").font(.headline).padding(.top, 8)
                 Text("We've assumed a typical gym. Remove anything yours doesn't have.").font(.footnote).foregroundStyle(.secondary)
@@ -269,6 +274,7 @@ struct AssessmentFlow: View {
             dumbbellMax = home.dumbbellMaxKg
         }
         if let gym = equipmentProfiles.first(where: { $0.place == .gym }) { gymEquipment = Set(gym.equipment) }
+        gear = CardioGear.load(context)
     }
 
     private func finish() {
@@ -296,7 +302,9 @@ struct AssessmentFlow: View {
         }
         if showsHome { upsert(place: a.place == .outdoors ? .outdoors : .home, name: a.place == .outdoors ? "Outdoors" : "Home", equipment: homeEquipment, active: a.place != .gym) }
         if showsGym { upsert(place: .gym, name: "Gym", equipment: gymEquipment, active: a.place == .gym) }
-        try? context.save()
+        var g = gear
+        g.answered = true
+        CardioGear.save(g, context)
     }
 }
 
@@ -437,10 +445,11 @@ struct StepperCard: View {
 
 struct EquipmentPicker: View {
     @Binding var selection: Set<String>
+    var groups: [EquipmentKind.Group] = EquipmentKind.Group.allCases
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(EquipmentKind.Group.allCases, id: \.self) { group in
+            ForEach(groups, id: \.self) { group in
                 VStack(alignment: .leading, spacing: 8) {
                     Text(group.rawValue).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                     ChipGrid(items: EquipmentKind.allCases.filter { $0.group == group }.map(\.rawValue),

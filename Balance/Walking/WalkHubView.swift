@@ -7,6 +7,7 @@ struct WalkHubView: View {
     @Bindable var profile: UserProfile
     @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<StoredDoc> { $0.key == "walking" }) private var docs: [StoredDoc]
+    @Query(filter: #Predicate<StoredDoc> { $0.key == "cardioGear" }) private var gearDocs: [StoredDoc]
     @Query(sort: \WeightEntry.date, order: .reverse) private var weights: [WeightEntry]
     @State private var launch: WalkProgram?
     @State private var showGoal = false
@@ -15,6 +16,9 @@ struct WalkHubView: View {
         docs.first.flatMap { try? JSONDecoder().decode(WalkingData.self, from: $0.data) } ?? WalkingData()
     }
     private var level: ExperienceLevel { profile.assessment?.level ?? .completeBeginner }
+    private var gear: CardioGear {
+        gearDocs.first.flatMap { try? JSONDecoder().decode(CardioGear.self, from: $0.data) } ?? CardioGear()
+    }
 
     var body: some View {
         let d = data
@@ -23,8 +27,15 @@ struct WalkHubView: View {
                 todayCard(d)
                 suggestedCard(d)
                 weekChart(d)
-                SectionTitle(title: "Guided walks")
-                ForEach(WalkPrograms.all(level: level)) { p in programRow(p) }
+                SectionTitle(title: "Guided walks and cardio")
+                ForEach(WalkPrograms.all(level: level, gear: gear)) { p in programRow(p) }
+                NavigationLink { CardioGearView(metric: profile.usesMetric) } label: {
+                    Label(gear.machines.isEmpty ? "Add a treadmill, walking pad, bike or rower" : "Edit your cardio machines",
+                          systemImage: "figure.walk.treadmill")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .card(padding: 14)
                 SectionTitle(title: "Challenges")
                 ForEach(Walking.monthlyChallenges(d)) { c in challengeRow(c) }
                 SectionTitle(title: "Badges")
@@ -110,8 +121,9 @@ struct WalkHubView: View {
     }
 
     private func suggestedCard(_ d: WalkingData) -> some View {
-        let id = Walking.suggested(d, assessment: profile.assessment)
-        let p = WalkPrograms.program(id, level: level) ?? WalkPrograms.interval(level)
+        let g = gear
+        let id = Walking.suggested(d, assessment: profile.assessment, gear: g)
+        let p = WalkPrograms.program(id, level: level, gear: g) ?? WalkPrograms.interval(level)
         let phase = p.segments.first(where: { $0.phase != .warmup })?.phase ?? .brisk
         return Button { launch = p } label: {
             VStack(alignment: .leading, spacing: 10) {

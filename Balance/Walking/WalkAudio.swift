@@ -160,8 +160,10 @@ enum WalkCoach {
         case .mindful: line = s.cue
         case .free: line = ""
         }
-        if let mph = s.speedMph, let incline = s.incline {
-            line += " Set the treadmill to \(WalkPrograms.speedText(mph, metric: metric)), incline \(Int(incline)) percent."
+        if let mph = s.speedMph {
+            line += " Set the \(s.device) to \(WalkPrograms.speedText(mph, metric: metric))"
+            if let incline = s.incline { line += ", incline \(Int(incline)) percent" }
+            line += "."
         }
         return line
     }

@@ -64,11 +64,8 @@ final class WalkSessionModel {
         let done = program.segments.prefix(index).reduce(0) { $0 + $1.seconds }
         return min(1, (Double(done) + segmentElapsed) / Double(max(1, program.totalSeconds)))
     }
-    var kcal: Double {
-        // Walking MET for the phase, times body weight and hours.
-        let met = program.segments.prefix(index + 1).last?.phase.met ?? 3
-        return met * bodyWeightKg * elapsed / 3600
-    }
+    /// Added up each tick at the current segment's effort (METs × body weight × time).
+    private(set) var kcal: Double = 0
     var heartRate: Double { WatchLink.shared.isConnected ? WatchLink.shared.metrics.heartRate : 0 }
     var inZone: Bool? {
         guard segment.cadence > 0, cadence > 0 else { return nil }
@@ -92,7 +89,7 @@ final class WalkSessionModel {
         lastTick = Date()
         audio.start()
         UIApplication.shared.isIdleTimerDisabled = true
-        if CMPedometer.isStepCountingAvailable() {
+        if program.tracksSteps && CMPedometer.isStepCountingAvailable() {
             pedometer.startUpdates(from: startDate) { [weak self] data, _ in
                 guard let data else { return }
                 let s = data.numberOfSteps.intValue
@@ -101,8 +98,7 @@ final class WalkSessionModel {
                 Task { @MainActor in self?.receive(steps: s, distance: d, cadence: c) }
             }
         }
-        let indoor = ["indoor", "chair", "treadmill"].contains(program.id)
-        HealthManager.shared.startWatchWorkout(activity: program.id == "chair" ? .mixedCardio : .walking, indoor: indoor)
+        HealthManager.shared.startWatchWorkout(activity: program.activity, indoor: program.indoor)
         LiveActivities.start(name: program.name, kind: "walk", state: activityState())
         say(WalkCoach.start(program, name: firstName))
         enterSegment(announce: false)
@@ -154,7 +150,7 @@ final class WalkSessionModel {
             WatchLink.shared.endWatchWorkout()
         } else {
             HealthManager.shared.saveWalk(start: startDate, end: Date(), distanceM: distanceM, kcal: kcal,
-                                          indoor: ["indoor", "chair", "treadmill"].contains(program.id), name: program.name)
+                                          indoor: program.indoor, name: program.name, activity: program.activity)
         }
         Task { try? await Task.sleep(for: .seconds(4)); self.audio.stop() }
     }
@@ -198,6 +194,7 @@ final class WalkSessionModel {
         guard !paused else { return }
         elapsed += dt
         segmentElapsed += dt
+        kcal += (segment.met ?? segment.phase.met) * bodyWeightKg * dt / 3600
         let left = Int((Double(segment.seconds) - segmentElapsed).rounded(.up))
         if left != remaining {
             remaining = max(0, left)
@@ -362,10 +359,10 @@ struct WalkSessionView: View {
                 .padding(.horizontal, 18)
             }
 
-            if let mph = model.segment.speedMph, let incline = model.segment.incline {
+            if let mph = model.segment.speedMph {
                 HStack(spacing: 10) {
                     chip("speedometer", WalkPrograms.speedText(mph, metric: model.metric))
-                    chip("arrow.up.right", "Incline \(Int(incline))%")
+                    if let incline = model.segment.incline { chip("arrow.up.right", "Incline \(Int(incline))%") }
                 }
             } else if model.segment.phase == .move || model.segment.phase == .mindful {
                 HStack(spacing: 12) {

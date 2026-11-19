@@ -167,8 +167,9 @@ extension MainTabs {
             showLogFood = true
         case .startWalk:
             let data = Walking.load(context)
-            let id = Walking.suggested(data, assessment: profile.assessment)
-            walkLaunch = WalkPrograms.program(id, level: profile.assessment?.level ?? .completeBeginner)
+            let gear = CardioGear.load(context)
+            let id = Walking.suggested(data, assessment: profile.assessment, gear: gear)
+            walkLaunch = WalkPrograms.program(id, level: profile.assessment?.level ?? .completeBeginner, gear: gear)
         case .workout:
             if !activeWorkouts.isEmpty { presenter.isPresented = true } else { tab = .train }
         }

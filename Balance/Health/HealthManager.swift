@@ -168,10 +168,11 @@ final class HealthManager {
     }
 
     /// Saves a phone-tracked guided walk (the watch saves its own when it's used).
-    func saveWalk(start: Date, end: Date, distanceM: Double, kcal: Double, indoor: Bool, name: String) {
+    func saveWalk(start: Date, end: Date, distanceM: Double, kcal: Double, indoor: Bool, name: String,
+                  activity: HKWorkoutActivityType = .walking) {
         guard isEnabled, isAvailable, end > start else { return }
         let config = HKWorkoutConfiguration()
-        config.activityType = .walking
+        config.activityType = activity
         config.locationType = indoor ? .indoor : .outdoor
         let builder = HKWorkoutBuilder(healthStore: store, configuration: config, device: .local())
         Task {
@@ -182,7 +183,7 @@ final class HealthManager {
                     samples.append(HKQuantitySample(type: HKQuantityType(.activeEnergyBurned),
                                                     quantity: HKQuantity(unit: .kilocalorie(), doubleValue: kcal), start: start, end: end))
                 }
-                if distanceM > 0 {
+                if distanceM > 0 && activity == .walking {
                     samples.append(HKQuantitySample(type: HKQuantityType(.distanceWalkingRunning),
                                                     quantity: HKQuantity(unit: .meter(), doubleValue: distanceM), start: start, end: end))
                 }
