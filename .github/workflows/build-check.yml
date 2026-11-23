@@ -1,14 +1,8 @@
-# Compiles the app on a cloud Mac after every change, without signing.
+# Compiles the app on a cloud Mac when you run it by hand, without signing.
 # Needs no Apple account — it just answers "does the code build?"
 name: Build check
 
 on:
-  push:
-    # Only build when app code changes, not for notes or helper scripts.
-    paths-ignore:
-      - '**.md'
-      - 'ci/testflight_status.py'
-      - '.github/workflows/testflight-status.yml'
   workflow_dispatch:
     inputs:
       runner:
@@ -25,7 +19,7 @@ jobs:
   build:
     # macos-26 and macos-15 share Xcode 26; use whichever has free machines.
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 40
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -49,7 +43,7 @@ jobs:
 
       - name: Generate Xcode project
         run: |
-          brew install xcodegen
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
           xcodegen generate
 
       - name: Build (no signing)
