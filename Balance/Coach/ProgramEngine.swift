@@ -72,6 +72,7 @@ struct CoachInput {
     var equipment: Set<String>
     var equipmentName: String
     var dumbbellMaxKg: Double
+    var owned = OwnedWeights()
 
     var level: ExperienceLevel { assessment.level }
 
@@ -320,6 +321,7 @@ enum ProgramEngine {
         let floor = e.load == .barbell ? 20.0 : (input.metric ? 2.0 : 5 / Units.lbPerKg)
         kg = max(floor, kg)
         if (e.load == .dumbbell || e.load == .single) && input.dumbbellMaxKg > 0 { kg = min(kg, input.dumbbellMaxKg) }
+        if input.owned.options(for: e) != nil { return input.owned.snapDown(kg, for: e) }
         return roundDown(kg, step: step(for: e, metric: input.metric))
     }
 

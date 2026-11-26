@@ -10,7 +10,8 @@ enum Coach {
                           metric: profile.usesMetric, assessment: assessment ?? profile.assessment ?? Assessment(),
                           equipment: equipmentProfile?.available ?? [],
                           equipmentName: equipmentProfile?.name ?? "home",
-                          dumbbellMaxKg: equipmentProfile?.dumbbellMaxKg ?? 0)
+                          dumbbellMaxKg: equipmentProfile?.dumbbellMaxKg ?? 0,
+                          owned: equipmentProfile?.ownedWeights ?? OwnedWeights())
     }
 
     static func plan(in context: ModelContext) -> TrainingPlan? {
@@ -79,6 +80,7 @@ enum Coach {
         guard !workout.planDayID.isEmpty, var plan = Coach.plan(in: context),
               let dayIndex = plan.days.firstIndex(where: { $0.id == workout.planDayID }) else { return [] }
         let metric = profile.usesMetric
+        let owned = EquipmentProfile.active(in: context)?.ownedWeights ?? OwnedWeights()
         var notes: [CoachNote] = []
         for we in workout.exercises where !we.planItemID.isEmpty {
             guard let i = plan.days[dayIndex].items.firstIndex(where: { $0.id == we.planItemID }),
@@ -99,10 +101,20 @@ enum Coach {
                 item.strikes = 0
                 if coachEx.load.usesWeight {
                     let old = item.weightKg
-                    item.weightKg += ProgramEngine.increment(for: coachEx, metric: metric)
-                    let msg = "You hit \(item.repHigh) reps on every set at \(Units.weight(old, metric: metric, decimals: 0)). Next time try \(Units.weight(item.weightKg, metric: metric, decimals: 0)) and aim for \(item.repLow)–\(item.repHigh) reps again. That's progressive overload: small steps up, done automatically."
-                    item.lastChange = msg
-                    notes.append(CoachNote(title: "Add weight: \(name)", body: msg, kind: "progress"))
+                    if let next = owned.nextUp(from: old, for: coachEx) {
+                        item.weightKg = next
+                    } else {
+                        item.weightKg += ProgramEngine.increment(for: coachEx, metric: metric)
+                    }
+                    if item.weightKg <= old + 0.05 {
+                        let msg = "You hit \(item.repHigh) reps on every set with your heaviest weight here. Keep it, slow each rep down to 3 seconds on the way down, and add a pause at the bottom. A heavier weight would be the next step up."
+                        item.lastChange = msg
+                        notes.append(CoachNote(title: "Outgrowing your weights: \(name)", body: msg, kind: "progress"))
+                    } else {
+                        let msg = "You hit \(item.repHigh) reps on every set at \(Units.weight(old, metric: metric, decimals: 0)). Next time try \(Units.weight(item.weightKg, metric: metric, decimals: 0)) and aim for \(item.repLow)–\(item.repHigh) reps again. That's progressive overload: small steps up, done automatically."
+                        item.lastChange = msg
+                        notes.append(CoachNote(title: "Add weight: \(name)", body: msg, kind: "progress"))
+                    }
                 } else if coachEx.isTimed {
                     item.repLow = min(90, item.repLow + 5)
                     item.repHigh = min(120, item.repHigh + 5)
@@ -128,7 +140,9 @@ enum Coach {
                 item.strikes += 1
                 if item.strikes >= 2 && coachEx.load.usesWeight {
                     let step = ProgramEngine.step(for: coachEx, metric: metric)
-                    item.weightKg = ProgramEngine.roundDown(item.weightKg * 0.9, step: step)
+                    item.weightKg = owned.options(for: coachEx) != nil
+                        ? owned.snapDown(item.weightKg * 0.9, for: coachEx)
+                        : ProgramEngine.roundDown(item.weightKg * 0.9, step: step)
                     item.strikes = 0
                     let msg = "This one has been tough two sessions in a row, so it's lighter next time: \(Units.weight(item.weightKg, metric: metric, decimals: 0)). Building back up with good form beats grinding through bad reps."
                     item.lastChange = msg

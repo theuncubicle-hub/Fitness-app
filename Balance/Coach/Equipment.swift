@@ -98,7 +98,89 @@ extension Set where Element == String {
     }
 }
 
+/// The specific weights she owns at a place, so workouts only suggest weights she can actually pick up.
+struct OwnedWeights: Codable, Equatable {
+    var kettlebellsKg: [Double] = []
+    /// True if she has two of each kettlebell (for double-kettlebell moves).
+    var kettlebellPairs = false
+    /// Fixed dumbbells she owns. Empty means "use the lightest–heaviest range" instead.
+    var dumbbellsKg: [Double] = []
+    var barbellKg: Double = 0
+    /// Plate sizes she has (pairs assumed).
+    var platesKg: [Double] = []
+    var bands: [String] = []
+
+    static let bandLevels = ["Extra light", "Light", "Medium", "Heavy", "Extra heavy"]
+
+    /// Common sizes to tap, in her units, converted to kg.
+    static func kettlebellChoices(metric: Bool) -> [Double] {
+        metric ? [4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32] : [5, 8, 10, 15, 18, 20, 25, 26, 30, 35, 40, 45, 50, 53, 60, 70].map { $0 / Units.lbPerKg }
+    }
+    static func dumbbellChoices(metric: Bool) -> [Double] {
+        metric ? [1, 2, 3, 4, 5, 6, 7.5, 8, 10, 12.5, 15, 17.5, 20, 22.5, 25] : [2, 3, 5, 8, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50].map { $0 / Units.lbPerKg }
+    }
+    static func plateChoices(metric: Bool) -> [Double] {
+        metric ? [1.25, 2.5, 5, 10, 15, 20, 25] : [2.5, 5, 10, 25, 35, 45].map { $0 / Units.lbPerKg }
+    }
+    static func barbellChoices(metric: Bool) -> [Double] {
+        metric ? [10, 15, 20] : [15, 35, 45].map { $0 / Units.lbPerKg }
+    }
+
+    /// Every total she can load on her barbell (bar plus matched plate pairs, up to two of each size per side).
+    var barbellLoads: [Double] {
+        guard barbellKg > 0 else { return [] }
+        var sums: Set<Double> = [0]
+        for plate in platesKg {
+            var next = sums
+            for s in sums { next.insert(s + plate * 2); next.insert(s + plate * 4) }
+            sums = next
+        }
+        return sums.map { ($0 + barbellKg).rounded(toPlaces: 2) }.sorted()
+    }
+
+    /// The weights she owns for an exercise, or nil if there's no fixed list to snap to.
+    func options(for e: CoachExercise) -> [Double]? {
+        let needsKettlebell = e.equip.allSatisfy { $0.contains(EquipmentKind.kettlebells.rawValue) }
+        if needsKettlebell { return kettlebellsKg.isEmpty ? nil : kettlebellsKg.sorted() }
+        switch e.load {
+        case .dumbbell, .single:
+            var list = dumbbellsKg
+            if e.equip.contains(where: { $0.contains(EquipmentKind.kettlebells.rawValue) }) { list += kettlebellsKg }
+            return list.isEmpty ? nil : Array(Set(list)).sorted()
+        case .barbell:
+            let loads = barbellLoads
+            return loads.isEmpty ? nil : loads
+        default:
+            return nil
+        }
+    }
+
+    /// The closest owned weight at or below `kg` (or the lightest she has).
+    func snapDown(_ kg: Double, for e: CoachExercise) -> Double {
+        guard let list = options(for: e), let lightest = list.first else { return kg }
+        return list.last(where: { $0 <= kg + 0.05 }) ?? lightest
+    }
+
+    /// The next owned weight above `kg`, or `kg` if she has nothing heavier.
+    func nextUp(from kg: Double, for e: CoachExercise) -> Double? {
+        guard let list = options(for: e) else { return nil }
+        return list.first(where: { $0 > kg + 0.05 }) ?? kg
+    }
+}
+
+extension Double {
+    func rounded(toPlaces places: Int) -> Double {
+        let f = pow(10, Double(places))
+        return (self * f).rounded() / f
+    }
+}
+
 extension EquipmentProfile {
+    var ownedWeights: OwnedWeights {
+        get { weightsData.flatMap { try? JSONDecoder().decode(OwnedWeights.self, from: $0) } ?? OwnedWeights() }
+        set { weightsData = try? JSONEncoder().encode(newValue) }
+    }
+
     var place: WorkoutPlace { WorkoutPlace(rawValue: placeRaw) ?? .home }
     var available: Set<String> { Set(equipment).expandedEquipment }
     var hasDumbbellRange: Bool { dumbbellMaxKg > 0 }

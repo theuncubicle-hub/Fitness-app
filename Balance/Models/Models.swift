@@ -364,6 +364,8 @@ final class EquipmentProfile {
     var equipment: [String] = []
     var dumbbellMinKg: Double = 0
     var dumbbellMaxKg: Double = 0
+    /// The exact weights she owns here (JSON of `OwnedWeights`). Nil until she's set them.
+    var weightsData: Data?
     var isActive: Bool = false
     var createdAt: Date = Date()
 
