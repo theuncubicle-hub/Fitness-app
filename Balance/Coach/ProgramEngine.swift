@@ -148,8 +148,8 @@ enum ProgramEngine {
                 used.insert(ex.id)
                 items.append(makeItem(ex, input: input))
             }
-            if [.loseWeight, .endurance].contains(a.goal), let cardio = pick(.conditioning, input: input, avoid: used) {
-                items.append(makeItem(cardio, input: input, conditioningMinutes: a.goal == .endurance ? 15 : 12))
+            if a.has(.loseWeight) || a.has(.endurance), let cardio = pick(.conditioning, input: input, avoid: used) {
+                items.append(makeItem(cardio, input: input, conditioningMinutes: a.has(.endurance) ? 15 : 12))
             }
             items = fit(items, minutes: a.sessionMinutes)
             planDays.append(PlanDay(name: t.name, focus: t.focus, why: dayWhy(t.focus, level: a.level), items: items))
@@ -278,7 +278,7 @@ enum ProgramEngine {
         switch goal {
         case .strength:
             if e.isCompound { (low, high, rest) = level <= .novice ? (6, 8, 120) : (4, 6, 180) } else { (low, high, rest) = (8, 12, 75) }
-        case .buildMuscle:
+        case .buildMuscle, .recomposition:
             (low, high, rest) = e.isCompound ? (8, 12, 90) : (10, 15, 60)
         case .endurance:
             (low, high, rest) = e.isCompound ? (12, 15, 45) : (15, 20, 30)
@@ -366,7 +366,7 @@ enum ProgramEngine {
         } else {
             switch input.assessment.goal {
             case .strength: parts.append("\(sets) sets of \(low)–\(high) \(unit): fewer, heavier reps build strength.")
-            case .buildMuscle: parts.append("\(sets) sets of \(low)–\(high) \(unit) is the range that builds muscle best.")
+            case .buildMuscle, .recomposition: parts.append("\(sets) sets of \(low)–\(high) \(unit) is the range that builds muscle best.")
             case .endurance: parts.append("\(sets) sets of \(low)–\(high) \(unit): higher reps build endurance.")
             default: parts.append("\(sets) sets of \(low)–\(high) \(unit) builds strength without wearing you out.")
             }
@@ -429,6 +429,7 @@ enum ProgramEngine {
             s += " The first two weeks are about learning the movements, not lifting heavy. Each exercise shows you how to set it up and what good form looks like."
         }
         if templates.contains(where: { $0.kind == "active" }) { s += " Lighter cardio and mobility days help you recover." }
+        if a.goal == .recomposition { s += " Strength work comes first so you build muscle while a small calorie cut trims fat." }
         if [.loseWeight].contains(a.goal) { s += " Short cardio finishers add to your calorie burn; strength work protects your muscle while you lose fat." }
         if input.age >= 60 { s += " Moves are chosen for strength, balance and staying independent." }
         if a.lifeStage.isMenopausal || a.boneHealth { s += " Regular strength training also supports bone and muscle health." }

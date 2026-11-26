@@ -38,7 +38,7 @@ struct SettingsView: View {
                     }
                     if let a = profile.assessment {
                         LabeledContent("Level", value: a.level.label)
-                        LabeledContent("Goal", value: a.goal.label)
+                        LabeledContent(a.allGoals.count > 1 ? "Goals" : "Goal", value: a.allGoals.map(\.label).joined(separator: ", "))
                     }
                     NavigationLink { EquipmentListView(profile: profile) } label: {
                         Label("Equipment and places", systemImage: "dumbbell")

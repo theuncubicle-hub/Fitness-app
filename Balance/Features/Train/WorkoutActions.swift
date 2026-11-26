@@ -17,6 +17,7 @@ enum WorkoutActions {
     static func start(routine: Routine?, in context: ModelContext) -> Workout {
         let workout = Workout(name: routine?.name ?? defaultName())
         workout.routineID = routine?.id
+        workout.clockStarted = false
         context.insert(workout)
         if let routine {
             routine.lastPerformed = Date()
@@ -25,11 +26,32 @@ enum WorkoutActions {
                     rest: item.restSeconds, in: context)
             }
         }
+        WatchLink.shared.send(title: workout.name)
+        return workout
+    }
+
+    /// Starts the clock when she taps Start on the Ready screen.
+    static func beginClock(_ workout: Workout) {
+        guard !workout.clockStarted else { return }
+        workout.startedAt = Date()
+        workout.clockStarted = true
+        workout.pausedAt = nil
+        workout.pausedSeconds = 0
         HealthManager.shared.startWatchWorkout()
         let activityName = workout.name
         Task { @MainActor in LiveActivities.startWorkout(name: activityName) }
         WatchLink.shared.send(title: workout.name)
-        return workout
+    }
+
+    static func pause(_ workout: Workout) {
+        guard workout.clockStarted, workout.pausedAt == nil else { return }
+        workout.pausedAt = Date()
+    }
+
+    static func resume(_ workout: Workout) {
+        guard let paused = workout.pausedAt else { return }
+        workout.pausedSeconds += Date().timeIntervalSince(paused)
+        workout.pausedAt = nil
     }
 
     static func add(exerciseID: String, to workout: Workout, sets: Int = 3, reps: Int = 10, rest: Int = 90,
@@ -64,7 +86,15 @@ enum WorkoutActions {
             for set in exercise.sets where !set.isDone { context.delete(set) }
             if !exercise.sets.contains(where: \.isDone) { context.delete(exercise) }
         }
-        workout.endedAt = Date()
+        resume(workout)
+        let now = Date()
+        if !workout.clockStarted {
+            // She never tapped Start: use her first checked-off set as the start time.
+            let first = workout.completedSets.compactMap(\.completedAt).min()
+            workout.startedAt = min(first ?? now, now)
+            workout.clockStarted = true
+        }
+        workout.endedAt = now
         let watch = WatchLink.shared
         if workout.recordedByWatch {
             // The watch saves this workout to Apple Health itself.

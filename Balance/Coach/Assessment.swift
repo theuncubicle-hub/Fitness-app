@@ -3,11 +3,12 @@ import Foundation
 // Everything the fitness assessment asks. Stored on the phone inside UserProfile.
 
 enum PrimaryGoal: String, Codable, CaseIterable, Identifiable {
-    case loseWeight, buildMuscle, strength, maintain, generalHealth, endurance, eatingHabits
+    case loseWeight, recomposition, buildMuscle, strength, maintain, generalHealth, endurance, eatingHabits
     var id: String { rawValue }
     var label: String {
         switch self {
         case .loseWeight: return "Lose weight"
+        case .recomposition: return "Lose fat and build muscle"
         case .buildMuscle: return "Build muscle"
         case .strength: return "Get stronger"
         case .maintain: return "Maintain my weight"
@@ -19,6 +20,7 @@ enum PrimaryGoal: String, Codable, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .loseWeight: return "arrow.down.right"
+        case .recomposition: return "arrow.triangle.2.circlepath"
         case .buildMuscle: return "figure.strengthtraining.traditional"
         case .strength: return "dumbbell"
         case .maintain: return "equal"
@@ -26,6 +28,33 @@ enum PrimaryGoal: String, Codable, CaseIterable, Identifiable {
         case .endurance: return "figure.run"
         case .eatingHabits: return "fork.knife"
         }
+    }
+    var detail: String? {
+        switch self {
+        case .recomposition: return "Turn fat into muscle: a small calorie cut, high protein and strength-focused workouts."
+        default: return nil
+        }
+    }
+
+    /// Goals that pull in opposite directions and can't be picked together.
+    func conflicts(with other: PrimaryGoal) -> Bool {
+        let weight: Set<PrimaryGoal> = [.loseWeight, .maintain, .recomposition]
+        if self != other && weight.contains(self) && weight.contains(other) { return true }
+        if (self == .recomposition && other == .buildMuscle) || (self == .buildMuscle && other == .recomposition) { return true }
+        return false
+    }
+
+    /// Up to three goals: lose weight plus build muscle together means recomposition.
+    static func normalized(main: PrimaryGoal, others: [PrimaryGoal]) -> (main: PrimaryGoal, others: [PrimaryGoal]) {
+        var all = [main] + others.filter { $0 != main }
+        if all.contains(.loseWeight) && all.contains(.buildMuscle) {
+            let mainWasPair = main == .loseWeight || main == .buildMuscle
+            all.removeAll { $0 == .loseWeight || $0 == .buildMuscle }
+            all.insert(.recomposition, at: mainWasPair ? 0 : min(1, all.count))
+        }
+        var seen: [PrimaryGoal] = []
+        for g in all where !seen.contains(g) && seen.count < 3 { seen.append(g) }
+        return (seen.first ?? main, Array(seen.dropFirst()))
     }
 }
 
@@ -235,7 +264,10 @@ enum Budget: String, Codable, CaseIterable, Identifiable {
 
 struct Assessment: Codable, Equatable {
     // Goals
+    /// Her main (starred) goal. Drives the plan and calorie target.
     var goal: PrimaryGoal = .generalHealth
+    /// Up to two more goals she also cares about. Optional so older saved answers still load.
+    var moreGoals: [PrimaryGoal]? = nil
     var trainingTypes: Set<TrainingType> = [.mix]
 
     // Experience
@@ -326,6 +358,11 @@ struct Assessment: Codable, Equatable {
         if gymComfort.rawValue <= Comfort.alittle.rawValue { out.append("Gym equipment still feels new, so we'll show you how to use it") }
         return out
     }
+}
+
+extension Assessment {
+    var allGoals: [PrimaryGoal] { [goal] + (moreGoals ?? []).filter { $0 != goal } }
+    func has(_ g: PrimaryGoal) -> Bool { allGoals.contains(g) }
 }
 
 extension UserProfile {

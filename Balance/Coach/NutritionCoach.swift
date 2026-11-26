@@ -6,10 +6,12 @@ enum NutritionCoach {
     static func proteinPerKg(_ a: Assessment, age: Int) -> Double {
         var g: Double
         switch a.goal {
+        case .recomposition: g = 2.0
         case .loseWeight, .buildMuscle, .strength: g = 1.8
         case .endurance, .maintain: g = 1.4
         case .generalHealth, .eatingHabits: g = 1.3
         }
+        if a.has(.buildMuscle) || a.has(.strength) || a.has(.loseWeight) { g = max(g, 1.8) }
         if age >= 60 || a.lifeStage.isMenopausal || a.boneHealth { g = max(g, 1.4) }
         return g
     }

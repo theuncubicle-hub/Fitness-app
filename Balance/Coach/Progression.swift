@@ -51,6 +51,7 @@ enum Coach {
     static func startWorkout(day: PlanDay, in context: ModelContext) -> Workout {
         let workout = Workout(name: day.name == day.focus ? day.name : "\(day.name) · \(day.focus)")
         workout.planDayID = day.id
+        workout.clockStarted = false
         context.insert(workout)
         for (order, item) in day.items.enumerated() {
             let info = ExerciseLibrary.shared.exercise(item.exerciseID)
@@ -66,9 +67,6 @@ enum Coach {
                 set.exercise = we
             }
         }
-        HealthManager.shared.startWatchWorkout()
-        let activityName = workout.name
-        Task { @MainActor in LiveActivities.startWorkout(name: activityName) }
         WatchLink.shared.send(title: workout.name)
         return workout
     }

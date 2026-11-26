@@ -102,13 +102,56 @@ struct AssessmentFlow: View {
 
     private var goalStep: some View {
         Group {
-            header("What's your main goal?", "Pick the one that matters most right now.")
+            header("What are your goals?", "Pick up to 3. Tap the star on the one that matters most.")
             ForEach(PrimaryGoal.allCases) { g in
-                ChoiceRow(title: g.label, symbol: g.symbol, selected: a.goal == g) { a.goal = g }
+                GoalRow(goal: g, selected: pickedGoals.contains(g), isMain: a.goal == g && pickedGoals.contains(g),
+                        blocked: isBlocked(g)) { toggleGoal(g) } star: { makeMain(g) }
+            }
+            if let note = goalNote {
+                Label(note, systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
             }
             Text("What kind of training do you enjoy?").font(.headline).padding(.top, 8)
             ChipGrid(items: TrainingType.allCases, label: \.label, selected: a.trainingTypes) { t in a.trainingTypes.toggle(t) }
         }
+    }
+
+    private var pickedGoals: [PrimaryGoal] { a.allGoals }
+
+    private func isBlocked(_ g: PrimaryGoal) -> Bool {
+        guard !pickedGoals.contains(g) else { return false }
+        // Picking Build muscle with Lose weight is allowed: together they become recomposition.
+        let pairsIntoRecomp = (g == .buildMuscle && pickedGoals.contains(.loseWeight)) || (g == .loseWeight && pickedGoals.contains(.buildMuscle))
+        if pairsIntoRecomp { return false }
+        if pickedGoals.contains(where: { $0.conflicts(with: g) }) { return true }
+        return pickedGoals.count >= 3
+    }
+
+    private var goalNote: String? {
+        if pickedGoals.count >= 3 { return "That's 3 goals. Tap one to remove it before adding another." }
+        if pickedGoals.contains(.recomposition) { return PrimaryGoal.recomposition.detail }
+        return nil
+    }
+
+    private func toggleGoal(_ g: PrimaryGoal) {
+        var list = pickedGoals
+        if let i = list.firstIndex(of: g) {
+            guard list.count > 1 else { return }   // always keep one goal
+            list.remove(at: i)
+        } else {
+            guard !isBlocked(g) else { return }
+            list.append(g)
+        }
+        let main = list.contains(a.goal) ? a.goal : list[0]
+        let n = PrimaryGoal.normalized(main: main, others: list.filter { $0 != main })
+        a.goal = n.main
+        a.moreGoals = n.others
+    }
+
+    private func makeMain(_ g: PrimaryGoal) {
+        guard pickedGoals.contains(g), a.goal != g else { return }
+        let others = pickedGoals.filter { $0 != g }
+        a.goal = g
+        a.moreGoals = others
     }
 
     private var experienceStep: some View {
@@ -215,7 +258,8 @@ struct AssessmentFlow: View {
             PickerCard(title: "Eating style", options: DietPattern.allCases, label: \.label, selection: $a.diet)
             Text("Allergies").font(.headline)
             ChipGrid(items: Allergen.allCases, label: \.label, selected: a.allergies) { a.allergies.toggle($0) }
-            TextField("Foods you avoid, separated by commas", text: $a.avoidFoods).card()
+            Text("Foods you avoid").font(.headline)
+            AvoidFoodsField(text: $a.avoidFoods)
             PickerCard(title: "Meals a day", options: [2, 3, 4, 5], label: { "\($0)" }, selection: $a.mealsPerDay)
             PickerCard(title: "Cooking", options: CookingStyle.allCases, label: \.label, selection: $a.cooking)
             PickerCard(title: "Food budget", options: Budget.allCases, label: \.label, selection: $a.budget)
@@ -281,6 +325,10 @@ struct AssessmentFlow: View {
         if !a.levelOverridden { a.level = a.suggestedLevel }
         a.completedAt = Date()
         switch a.goal {
+        case .recomposition:
+            // A small cut: about half a pound a week.
+            let small = -GoalDirection.lose.paces[1]
+            if profile.weeklyChangeKg >= -0.01 || profile.weeklyChangeKg < small { profile.weeklyChangeKg = small }
         case .loseWeight: if profile.weeklyChangeKg >= -0.01 { profile.weeklyChangeKg = GoalDirection.lose.defaultChange }
         case .buildMuscle: if profile.weeklyChangeKg <= 0.01 { profile.weeklyChangeKg = GoalDirection.gain.defaultChange }
         case .maintain, .generalHealth, .eatingHabits, .endurance, .strength:
@@ -313,6 +361,52 @@ struct AssessmentFlow: View {
 extension Set {
     mutating func toggle(_ e: Element) {
         if contains(e) { remove(e) } else { insert(e) }
+    }
+}
+
+/// A goal she can pick, with a star to make it her main goal.
+struct GoalRow: View {
+    var goal: PrimaryGoal
+    var selected: Bool
+    var isMain: Bool
+    var blocked: Bool
+    var action: () -> Void
+    var star: () -> Void
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Button { Haptics.tap(); action() } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: goal.symbol)
+                        .font(.headline)
+                        .foregroundStyle(selected ? Color.white : Color.accentColor)
+                        .frame(width: 40, height: 40)
+                        .background(selected ? Color.accentColor : Color.accentColor.opacity(0.12), in: Circle())
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(goal.label).font(.headline).foregroundStyle(.primary)
+                        if isMain { Text("Main goal").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor) }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(blocked)
+            if selected {
+                Button { Haptics.tap(); star() } label: {
+                    Image(systemName: isMain ? "star.fill" : "star")
+                        .font(.title3)
+                        .foregroundStyle(isMain ? Color.orange : Color.secondary)
+                        .frame(width: 40, height: 40)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isMain ? "Main goal" : "Make \(goal.label) your main goal")
+            }
+        }
+        .card(padding: 12)
+        .overlay(RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous)
+            .strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2))
+        .opacity(blocked ? 0.4 : 1)
     }
 }
 
@@ -393,6 +487,73 @@ struct PickerCard<T: Hashable>: View {
             }
         }
         .card(padding: 14)
+    }
+}
+
+/// Foods to avoid, entered one at a time and shown as removable chips.
+/// Stored as a comma-separated list so older answers keep working.
+struct AvoidFoodsField: View {
+    @Binding var text: String
+    @State private var entry = ""
+    @FocusState private var focused: Bool
+
+    private var foods: [String] {
+        text.split(whereSeparator: { $0 == "," || $0 == "\n" })
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                TextField("Add a food", text: $entry)
+                    .focused($focused)
+                    .submitLabel(.done)
+                    .onSubmit(add)
+                    .onChange(of: entry) { _, new in
+                        if new.contains(",") { add() }
+                    }
+                Button("Add", action: add)
+                    .fontWeight(.semibold)
+                    .disabled(entry.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            if !foods.isEmpty {
+                FlowLayout(spacing: 8) {
+                    ForEach(foods, id: \.self) { food in
+                        Button { remove(food) } label: {
+                            HStack(spacing: 4) {
+                                Text(food)
+                                Image(systemName: "xmark").font(.caption2.weight(.bold))
+                            }
+                            .font(.subheadline.weight(.medium))
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 34)
+                            .foregroundStyle(Color.white)
+                            .background(Color.accentColor, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Remove \(food)")
+                    }
+                }
+            }
+        }
+        .card()
+    }
+
+    private func add() {
+        let parts = entry.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        entry = ""
+        guard !parts.isEmpty else { return }
+        var list = foods
+        for p in parts where !list.contains(where: { $0.caseInsensitiveCompare(p) == .orderedSame }) { list.append(p) }
+        text = list.joined(separator: ", ")
+        Haptics.tap()
+        focused = true
+    }
+
+    private func remove(_ food: String) {
+        text = foods.filter { $0 != food }.joined(separator: ", ")
+        Haptics.tap()
     }
 }
 

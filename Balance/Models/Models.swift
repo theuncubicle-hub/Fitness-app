@@ -252,6 +252,10 @@ final class Workout {
     var recordedByWatch: Bool = false
     /// Set when the workout came from her plan.
     var planDayID: String = ""
+    /// False while the workout sits on its Ready screen; the clock starts when she taps Start.
+    var clockStarted: Bool = true
+    var pausedAt: Date?
+    var pausedSeconds: Double = 0
     @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.workout)
     var exercises: [WorkoutExercise] = []
 
@@ -259,7 +263,12 @@ final class Workout {
 
     var orderedExercises: [WorkoutExercise] { exercises.sorted { $0.order < $1.order } }
     var isActive: Bool { endedAt == nil }
-    var duration: TimeInterval { (endedAt ?? Date()).timeIntervalSince(startedAt) }
+    var isPaused: Bool { pausedAt != nil }
+    var duration: TimeInterval {
+        guard clockStarted else { return 0 }
+        let end = endedAt ?? pausedAt ?? Date()
+        return max(0, end.timeIntervalSince(startedAt) - pausedSeconds)
+    }
     var completedSets: [WorkoutSet] { exercises.flatMap { $0.sets.filter(\.isDone) } }
     var volumeKg: Double { completedSets.reduce(0) { $0 + $1.weightKg * Double($1.reps) } }
 }

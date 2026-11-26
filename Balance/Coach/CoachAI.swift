@@ -119,7 +119,7 @@ enum CoachContext {
         let a = input.assessment
         var lines: [String] = []
         lines.append("Age \(profile.age), \(profile.sex.label.lowercased()), weight \(Units.weight(input.weightKg, metric: input.metric, decimals: 0)).")
-        lines.append("Experience: \(a.level.label). Goal: \(a.goal.label). Trains \(a.targetDays) days a week, about \(a.sessionMinutes) minutes, at \(a.place.label.lowercased()).")
+        lines.append("Experience: \(a.level.label). Goals: \(a.allGoals.map(\.label).joined(separator: ", ")). Trains \(a.targetDays) days a week, about \(a.sessionMinutes) minutes, at \(a.place.label.lowercased()).")
         let equipment = input.equipment.compactMap { EquipmentKind(rawValue: $0)?.label }.sorted()
         lines.append("Equipment (\(input.equipmentName)): \(equipment.isEmpty ? "none, bodyweight only" : equipment.joined(separator: ", ")).")
         if !a.limitations.isEmpty { lines.append("Go easy on: \(a.limitations.map(\.label).joined(separator: ", ")).") }

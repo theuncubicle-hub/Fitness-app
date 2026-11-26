@@ -57,8 +57,16 @@ struct ActiveWorkoutView: View {
                         .accessibilityLabel("Minimize")
                 }
                 ToolbarItem(placement: .principal) {
-                    TimelineView(.periodic(from: .now, by: 1)) { _ in
-                        Text(workout.duration.clock).font(.number(17).monospacedDigit())
+                    if workout.clockStarted {
+                        TimelineView(.periodic(from: .now, by: 1)) { _ in
+                            HStack(spacing: 6) {
+                                if workout.isPaused { Image(systemName: "pause.fill").font(.caption) }
+                                Text(workout.duration.clock).font(.number(17).monospacedDigit())
+                            }
+                            .foregroundStyle(workout.isPaused ? Color.secondary : Color.primary)
+                        }
+                    } else {
+                        Text("Ready").font(.headline)
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -103,11 +111,45 @@ struct ActiveWorkoutView: View {
         }
     }
 
+    private var readyCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Ready when you are").font(.headline)
+            Text("Look over your exercises and get set up. The clock starts when you tap Start.")
+                .font(.subheadline).foregroundStyle(.secondary)
+            Button {
+                Haptics.success()
+                WorkoutActions.beginClock(workout)
+            } label: {
+                Label("Start workout", systemImage: "play.fill").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.primary)
+        }
+        .card()
+    }
+
+    private var clockControls: some View {
+        HStack(spacing: 10) {
+            Button {
+                Haptics.tap()
+                if workout.isPaused { WorkoutActions.resume(workout) } else { WorkoutActions.pause(workout) }
+            } label: {
+                Label(workout.isPaused ? "Resume" : "Pause", systemImage: workout.isPaused ? "play.fill" : "pause.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.soft)
+            DatePicker("Started", selection: Binding(get: { workout.startedAt }, set: { workout.startedAt = min($0, Date()) }),
+                       in: ...Date(), displayedComponents: .hourAndMinute)
+                .labelsHidden()
+                .accessibilityLabel("Start time")
+        }
+    }
+
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
             TextField("Workout name", text: $workout.name)
                 .font(.title2.weight(.bold))
                 .onSubmit { watch.send(title: workout.name) }
+            if workout.clockStarted { clockControls } else { readyCard }
             HStack(spacing: 22) {
                 StatValue(value: Units.weight(workout.volumeKg, metric: profile.usesMetric, decimals: 0), caption: "Volume")
                 StatValue(value: "\(doneSets)", caption: "Sets")

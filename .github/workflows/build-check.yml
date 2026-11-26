@@ -16,10 +16,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Fail fast: a 1-minute syntax check on a cheap Linux machine before any Mac time is spent.
+  syntax:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Swift syntax
+        run: |
+          set -o pipefail
+          if ! command -v swiftc >/dev/null; then echo "::notice::No Swift on this runner; skipping"; exit 0; fi
+          files=$(git ls-files '*.swift')
+          if ! swiftc -parse $files 2> parse.log; then
+            grep -E "error:" parse.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
+          echo "::notice::Swift syntax OK ($(echo "$files" | wc -w) files)"
+
   build:
+    needs: syntax
     # macos-26 and macos-15 share Xcode 26; use whichever has free machines.
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 

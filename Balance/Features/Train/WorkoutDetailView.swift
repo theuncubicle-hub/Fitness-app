@@ -10,14 +10,19 @@ struct WorkoutDetailView: View {
     @Query private var custom: [CustomExercise]
     @State private var confirmDelete = false
     @State private var savedRoutine = false
+    @State private var editTimes = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(workout.name).font(.title2.weight(.bold))
-                    Text(workout.startedAt.formatted(date: .complete, time: .shortened))
-                        .font(.subheadline).foregroundStyle(.secondary)
+                    HStack {
+                        Text(workout.startedAt.formatted(date: .complete, time: .shortened))
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Edit times") { editTimes = true }.font(.subheadline.weight(.semibold))
+                    }
                 }
                 HStack(spacing: 22) {
                     StatValue(value: workout.duration.shortDuration, caption: "Time")
@@ -58,6 +63,9 @@ struct WorkoutDetailView: View {
             .padding(Metrics.gutter)
         }
         .screenBackground()
+        .sheet(isPresented: $editTimes) {
+            WorkoutTimesEditor(workout: workout).presentationDetents([.medium])
+        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -88,5 +96,47 @@ struct WorkoutDetailView: View {
         }
         savedRoutine = true
         Haptics.success()
+    }
+}
+
+
+/// Fix when a finished workout started and ended.
+struct WorkoutTimesEditor: View {
+    @Bindable var workout: Workout
+    @Environment(\.dismiss) private var dismiss
+    @State private var start = Date()
+    @State private var end = Date()
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                DatePicker("Started", selection: $start, in: ...Date())
+                DatePicker("Ended", selection: $end, in: start...max(start, Date()))
+                LabeledContent("Length", value: max(0, end.timeIntervalSince(start)).shortDuration)
+                if workout.recordedByWatch {
+                    Text("Your Apple Watch already saved this workout to Apple Health. This changes it in Balance only.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("Workout times")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        workout.startedAt = start
+                        workout.endedAt = max(end, start)
+                        workout.pausedSeconds = 0
+                        workout.pausedAt = nil
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
+            .onAppear {
+                start = workout.startedAt
+                end = workout.endedAt ?? Date()
+            }
+        }
     }
 }
