@@ -178,6 +178,56 @@ struct AIIngredient {
 }
 #endif
 
+#if canImport(FoundationModels)
+@available(iOS 26.0, *)
+@Generable
+struct AIFoodEstimate {
+    @Guide(description: "Short name of the food or dish, with the restaurant if one was named")
+    var name: String
+    @Guide(description: "The serving this estimate is for, for example '1 bowl', '1 sandwich', '1 slice'")
+    var serving: String
+    @Guide(description: "Calories (kcal) for that serving")
+    var calories: Double
+    @Guide(description: "Grams of protein for that serving")
+    var protein: Double
+    @Guide(description: "Grams of carbohydrate for that serving")
+    var carbs: Double
+    @Guide(description: "Grams of fat for that serving")
+    var fat: Double
+    @Guide(description: "Grams of sugar for that serving")
+    var sugar: Double
+}
+#endif
+
+/// "Describe it": an on-device AI estimate for one serving of something not in the lists.
+enum FoodEstimateAI {
+    static var isAvailable: Bool { CoachChat.currentStatus() == .available }
+
+    static func estimate(_ description: String) async -> FoodDraft? {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *), isAvailable {
+            let session = LanguageModelSession(instructions: """
+            You estimate nutrition for one typical serving of a food or restaurant dish someone describes. \
+            Use typical US restaurant or home portions. If a restaurant is named, use what you know about that dish there. \
+            Give realistic numbers; calories should roughly equal 4×protein + 4×carbs + 9×fat.
+            """)
+            do {
+                let r = try await session.respond(to: "Food: \(description)", generating: AIFoodEstimate.self).content
+                guard r.calories > 0 else { return nil }
+                let key = "estimate-" + description.lowercased().filter { $0.isLetter || $0.isNumber }
+                return FoodDraft(key: key, name: r.name.isEmpty ? description : r.name, brand: "Estimate", source: .custom,
+                                 baseLabel: r.serving.isEmpty ? "1 serving" : r.serving, baseGrams: nil,
+                                 kcal: r.calories.rounded(), protein: max(0, r.protein).rounded(), carbs: max(0, r.carbs).rounded(),
+                                 fat: max(0, r.fat).rounded(), sugar: max(0, r.sugar).rounded())
+            } catch {
+                return nil
+            }
+        }
+        #endif
+        return nil
+    }
+}
+
 enum RecipeAI {
     /// Uses the on-device model to turn a description into ingredients with amounts. Nil if unavailable.
     static func parse(_ description: String) async -> (ingredients: [RecipeIngredient], servings: Int)? {
@@ -226,11 +276,13 @@ struct HomemadeMealView: View {
     @State private var saveRecipe = true
     @State private var logMeal: Meal
 
-    init(meal: Meal, day: Date, onLogged: @escaping () -> Void = {}) {
+    init(meal: Meal, day: Date, initialDescription: String = "", onLogged: @escaping () -> Void = {}) {
         self.meal = meal
         self.day = day
         self.onLogged = onLogged
         _logMeal = State(initialValue: meal)
+        _title = State(initialValue: initialDescription)
+        _description = State(initialValue: initialDescription)
         _servingsMade = State(initialValue: meal == .snacks ? 1 : 4)
     }
 

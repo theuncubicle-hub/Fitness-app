@@ -10,7 +10,14 @@ struct AddFoodView: View {
     @Query(sort: \FoodItem.lastUsed, order: .reverse) private var savedFoods: [FoodItem]
 
     @State private var query = ""
-    @State private var results: [FoodDraft] = []
+    @State private var restaurantResults: [FoodDraft] = []
+    @State private var basicResults: [FoodDraft] = []
+    @State private var coffeeResults: [CoffeeMenu.Hit] = []
+    @State private var showCoffee = false
+    @State private var showHomeCoffee = false
+    @State private var building: DrinkOrder?
+    @State private var estimating = false
+    @State private var homemadeText = ""
     @State private var scope: Scope = .recent
     @State private var path: [FoodDraft] = []
     @State private var showScanner = false
@@ -55,16 +62,29 @@ struct AddFoodView: View {
                         ForEach(list) { item in row(FoodDraft(item), saved: item) }
                     }
                 } else {
-                    let mine = savedFoods.filter { matches($0.name + " " + $0.brand) }.prefix(8)
-                    if !mine.isEmpty {
-                        Section("Your foods") { ForEach(Array(mine)) { item in row(FoodDraft(item), saved: item) } }
+                    let mine = matchingSaved
+                    let personal = mine.filter { $0.source != .barcode }.prefix(8)
+                    let grocery = mine.filter { $0.source == .barcode }.prefix(8)
+                    if !personal.isEmpty {
+                        Section("My foods") { ForEach(Array(personal)) { item in row(FoodDraft(item), saved: item) } }
                     }
-                    Section(database.isLoaded ? "All foods" : "Loading foods…") {
-                        ForEach(results) { food in row(food, saved: nil) }
-                        if database.isLoaded && results.isEmpty && mine.isEmpty {
-                            EmptyStateView(symbol: "questionmark.circle", title: "No matches",
-                                           message: "Try fewer words, or create this food yourself.")
-                                .listRowBackground(Color.clear)
+                    if !coffeeResults.isEmpty {
+                        Section("Coffee shops") { ForEach(coffeeResults) { hit in coffeeRow(hit) } }
+                    }
+                    if !restaurantResults.isEmpty {
+                        Section("Restaurants") { ForEach(restaurantResults.prefix(15)) { food in row(food, saved: nil) } }
+                    }
+                    if !grocery.isEmpty {
+                        Section("Grocery") { ForEach(Array(grocery)) { item in row(FoodDraft(item), saved: item) } }
+                    }
+                    Section(database.isLoaded ? "Basic foods" : "Loading foods…") {
+                        ForEach(basicResults) { food in row(food, saved: nil) }
+                    }
+                    Section {
+                        describeRow
+                    } footer: {
+                        if database.isLoaded && basicResults.isEmpty && restaurantResults.isEmpty && mine.isEmpty && coffeeResults.isEmpty {
+                            Text("No matches in the food lists. Describe it and get an estimate, or create it yourself.")
                         }
                     }
                 }
@@ -76,12 +96,10 @@ struct AddFoodView: View {
             .task(id: query) {
                 try? await Task.sleep(for: .milliseconds(180))
                 guard !Task.isCancelled else { return }
-                let q = query
-                results = await Task.detached { FoodDatabase.shared.search(q) }.value
+                await runSearch()
             }
             .onChange(of: database.isLoaded) { _, _ in
-                let q = query
-                if !q.isEmpty { results = database.search(q) }
+                Task { await runSearch() }
             }
             .navigationTitle("Add to \(meal.label)")
             .navigationBarTitleDisplayMode(.inline)
@@ -116,7 +134,7 @@ struct AddFoodView: View {
                 }
             }
             .fullScreenCover(isPresented: $showHomemade) {
-                HomemadeMealView(meal: meal, day: day) { loggedCount += 1 }
+                HomemadeMealView(meal: meal, day: day, initialDescription: homemadeText) { loggedCount += 1 }
             }
             .sheet(isPresented: $showScanner) {
                 BarcodeLookupView { found in
@@ -127,6 +145,15 @@ struct AddFoodView: View {
             .sheet(isPresented: $showQuickAdd) {
                 QuickAddView(meal: meal, day: day) { loggedCount += 1 }
                     .presentationDetents([.medium, .large])
+            }
+            .sheet(isPresented: $showCoffee) {
+                CoffeeShopsView(meal: meal, day: day) { loggedCount += 1 }
+            }
+            .sheet(isPresented: $showHomeCoffee) {
+                HomeCoffeeView(meal: meal, day: day) { loggedCount += 1 }
+            }
+            .sheet(item: $building) { order in
+                DrinkBuilderView(order: order, meal: meal, day: day) { loggedCount += 1 }
             }
             .sheet(isPresented: $showCreate) {
                 CreateFoodView(initialName: query) { draft in
@@ -153,9 +180,10 @@ struct AddFoodView: View {
             HStack(spacing: 10) {
                 actionTile("Barcode", symbol: "barcode.viewfinder") { showScanner = true }
                 actionTile("Label", symbol: "doc.text.viewfinder") { showLabelScan = true }
-                actionTile("Homemade", symbol: "frying.pan") { showHomemade = true }
+                actionTile("Homemade", symbol: "frying.pan") { homemadeText = ""; showHomemade = true }
             }
             HStack(spacing: 10) {
+                actionTile("Coffee", symbol: "cup.and.saucer") { showCoffee = true }
                 actionTile("Quick add", symbol: "bolt") { showQuickAdd = true }
                 actionTile("Create", symbol: "square.and.pencil") { showCreate = true }
             }
@@ -190,9 +218,86 @@ struct AddFoodView: View {
         }
     }
 
-    private func matches(_ text: String) -> Bool {
-        let hay = text.lowercased()
-        return query.lowercased().split(separator: " ").allSatisfy { hay.contains($0) }
+    /// Her saved foods that match, best first.
+    private var matchingSaved: [FoodItem] {
+        let q = FoodSearch.parse(query)
+        return savedFoods
+            .compactMap { item -> (Double, FoodItem)? in
+                FoodSearch.score(item.name + " " + item.brand, query: q).map { ($0 + Double(min(item.useCount, 10)), item) }
+            }
+            .sorted { $0.0 > $1.0 }
+            .map(\.1)
+    }
+
+    private func runSearch() async {
+        let q = query
+        guard !q.trimmingCharacters(in: .whitespaces).isEmpty else {
+            restaurantResults = []; basicResults = []; coffeeResults = []
+            return
+        }
+        let found = await Task.detached { FoodDatabase.shared.searchGrouped(q) }.value
+        let coffee = await Task.detached { CoffeeMenu.search(q) }.value
+        guard q == query else { return }
+        restaurantResults = found.restaurants
+        basicResults = found.basics
+        coffeeResults = coffee
+    }
+
+    private var describeRow: some View {
+        Button {
+            Task { await describe() }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "sparkles").font(.title3).foregroundStyle(Color.accentColor).frame(width: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Describe it: \u{201C}\(query)\u{201D}").font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(2)
+                    Text(FoodEstimateAI.isAvailable ? "Get an estimate from Apple Intelligence. You can adjust it before logging."
+                         : "Build it from ingredients. Apple Intelligence isn't on, so amounts are worked out from the food lists.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if estimating { ProgressView() }
+            }
+        }
+        .disabled(estimating)
+        .listRowBackground(Color.card)
+    }
+
+    private func describe() async {
+        let text = query
+        if FoodEstimateAI.isAvailable {
+            estimating = true
+            defer { estimating = false }
+            if let draft = await FoodEstimateAI.estimate(text) {
+                path.append(draft)
+                return
+            }
+        }
+        homemadeText = text
+        showHomemade = true
+    }
+
+    private func coffeeRow(_ hit: CoffeeMenu.Hit) -> some View {
+        HStack(spacing: 12) {
+            Button {
+                switch hit.kind {
+                case .drink(let order): building = order
+                case .food(let draft): path.append(draft)
+                }
+            } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(hit.title).font(.subheadline).foregroundStyle(.primary).lineLimit(2)
+                        Text("\(hit.subtitle) · \(hit.kcal.whole) cal").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .listRowBackground(Color.card)
     }
 
     private func row(_ food: FoodDraft, saved: FoodItem?) -> some View {
