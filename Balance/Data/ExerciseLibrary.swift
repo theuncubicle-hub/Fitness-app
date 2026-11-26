@@ -44,9 +44,9 @@ final class ExerciseLibrary {
         if let url = Bundle.main.url(forResource: "exercises", withExtension: "json"),
            let data = try? Data(contentsOf: url),
            let list = try? JSONDecoder().decode([ExerciseInfo].self, from: data) {
-            all = list
+            all = list + ActivityCatalog.infos
         } else {
-            all = []
+            all = ActivityCatalog.infos
         }
         byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     }
@@ -119,7 +119,7 @@ struct ExerciseThumb: View {
             if let exercise, let img = ExerciseLibrary.shared.image(exercise, frame: 0) {
                 Image(uiImage: img).resizable().scaledToFill()
             } else {
-                Image(systemName: "dumbbell.fill")
+                Image(systemName: exercise.flatMap(ActivityCatalog.symbol(for:)) ?? "dumbbell.fill")
                     .font(.system(size: size * 0.38))
                     .foregroundStyle(Color.accentColor)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

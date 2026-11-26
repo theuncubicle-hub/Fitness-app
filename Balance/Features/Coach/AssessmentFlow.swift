@@ -13,6 +13,7 @@ struct AssessmentFlow: View {
     @State private var homeEquipment: Set<String> = []
     @State private var gymEquipment: Set<String> = Set(EquipmentKind.fullGym.map(\.rawValue))
     @State private var dumbbellMax: Double = 0
+    @State private var homeWeights = OwnedWeights()
     @State private var builtPlan: TrainingPlan?
     @State private var gear = CardioGear()
 
@@ -222,6 +223,7 @@ struct AssessmentFlow: View {
                 if homeEquipment.contains(EquipmentKind.dumbbells.rawValue) || homeEquipment.contains(EquipmentKind.adjustableDumbbells.rawValue) {
                     WeightInput(label: "Heaviest dumbbell", kg: $dumbbellMax, metric: profile.usesMetric).card()
                 }
+                OwnedWeightsEditor(weights: $homeWeights, selection: homeEquipment, metric: profile.usesMetric)
                 if homeEquipment.isEmpty {
                     Text("No equipment is fine. You'll get bodyweight workouts.").font(.footnote).foregroundStyle(.secondary)
                 }
@@ -316,6 +318,7 @@ struct AssessmentFlow: View {
         if let home = equipmentProfiles.first(where: { $0.place == .home || $0.place == .outdoors }) {
             homeEquipment = Set(home.equipment)
             dumbbellMax = home.dumbbellMaxKg
+            homeWeights = home.ownedWeights
         }
         if let gym = equipmentProfiles.first(where: { $0.place == .gym }) { gymEquipment = Set(gym.equipment) }
         gear = CardioGear.load(context)
@@ -345,7 +348,7 @@ struct AssessmentFlow: View {
             let p = existing ?? EquipmentProfile(name: name, place: place.rawValue, equipment: [], isActive: active)
             if existing == nil { context.insert(p) }
             p.equipment = Array(equipment).sorted()
-            if place != .gym { p.dumbbellMaxKg = dumbbellMax; p.placeRaw = place.rawValue }
+            if place != .gym { p.dumbbellMaxKg = dumbbellMax; p.ownedWeights = homeWeights; p.placeRaw = place.rawValue }
             if active { p.activate(in: context) }
         }
         if showsHome { upsert(place: a.place == .outdoors ? .outdoors : .home, name: a.place == .outdoors ? "Outdoors" : "Home", equipment: homeEquipment, active: a.place != .gym) }

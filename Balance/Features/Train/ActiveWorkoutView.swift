@@ -237,6 +237,54 @@ struct ExerciseBlock: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
+            if ActivityCatalog.isTimeBased(info) {
+                cardioRows
+            } else {
+                strengthRows
+            }
+
+            Button {
+                WorkoutActions.addSet(to: exercise, in: context)
+                Haptics.tap()
+            } label: {
+                Label(ActivityCatalog.isTimeBased(info) ? "Add round" : "Add set", systemImage: "plus").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 36)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .background(Color.cardRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .card(padding: 14)
+        .task { previous = WorkoutActions.previousSets(for: exercise.exerciseID, excluding: exercise.workout, in: context) }
+    }
+
+    @ViewBuilder private var cardioRows: some View {
+        let distance = ActivityCatalog.tracksDistance(exercise.exerciseID)
+        if let watch = ActivityCatalog.watchType(for: exercise.exerciseID), HealthManager.shared.isEnabled {
+            Button {
+                HealthManager.shared.startWatchWorkout(activity: watch.type, indoor: watch.indoor)
+                Haptics.success()
+            } label: {
+                Label("Start on Apple Watch", systemImage: "applewatch").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.soft)
+        }
+        VStack(spacing: 4) {
+            HStack(spacing: 6) {
+                Text("#").frame(width: 34)
+                Text("MIN").frame(maxWidth: .infinity)
+                if distance { Text(metric ? "KM" : "MI").frame(maxWidth: .infinity) }
+                Image(systemName: "checkmark").frame(width: 40)
+            }
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.secondary)
+            ForEach(Array(exercise.orderedSets.enumerated()), id: \.element.persistentModelID) { index, set in
+                CardioSetRow(item: set, number: "\(index + 1)", metric: metric, showsDistance: distance,
+                             delete: { context.delete(set) })
+            }
+        }
+    }
+
+    private var strengthRows: some View {
             VStack(spacing: 4) {
                 HStack(spacing: 6) {
                     Text("SET").frame(width: 34)
@@ -254,19 +302,6 @@ struct ExerciseBlock: View {
                            delete: { context.delete(set) })
                 }
             }
-
-            Button {
-                WorkoutActions.addSet(to: exercise, in: context)
-                Haptics.tap()
-            } label: {
-                Label("Add set", systemImage: "plus").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 36)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-            .background(Color.cardRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        .card(padding: 14)
-        .task { previous = WorkoutActions.previousSets(for: exercise.exerciseID, excluding: exercise.workout, in: context) }
     }
 
     /// Warm-ups don't count toward set numbers.
@@ -405,5 +440,56 @@ struct RestTimerBar: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+    }
+}
+
+
+/// One round of cardio or a sport: minutes and, where it makes sense, distance.
+struct CardioSetRow: View {
+    @Bindable var item: WorkoutSet
+    let number: String
+    let metric: Bool
+    let showsDistance: Bool
+    var delete: () -> Void
+
+    private var perUnit: Double { metric ? 1000 : 1609.344 }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Menu {
+                Button("Delete", systemImage: "trash", role: .destructive, action: delete)
+            } label: {
+                Text(number).font(.number(15, weight: .bold)).foregroundStyle(.primary).frame(width: 34, height: 36)
+            }
+            DecimalField(placeholder: "0",
+                         value: Binding(get: { (item.durationSeconds / 60 * 10).rounded() / 10 },
+                                        set: { item.durationSeconds = max(0, $0) * 60 }),
+                         font: .number(16, weight: .semibold), alignment: .center)
+                .frame(maxWidth: .infinity, minHeight: 36)
+                .background(item.isDone ? Color.clear : Color.cardRaised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            if showsDistance {
+                DecimalField(placeholder: "0",
+                             value: Binding(get: { (item.distanceMeters / perUnit * 100).rounded() / 100 },
+                                            set: { item.distanceMeters = max(0, $0) * perUnit }),
+                             font: .number(16, weight: .semibold), alignment: .center)
+                    .frame(maxWidth: .infinity, minHeight: 36)
+                    .background(item.isDone ? Color.clear : Color.cardRaised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            Button {
+                item.isDone.toggle()
+                item.completedAt = item.isDone ? Date() : nil
+                if item.isDone { Haptics.success() }
+            } label: {
+                Image(systemName: "checkmark")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(item.isDone ? Color.white : Color.secondary)
+                    .frame(width: 40, height: 36)
+                    .background(item.isDone ? Color.positive : Color.cardRaised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(item.isDone ? "Mark not done" : "Complete")
+        }
+        .padding(.vertical, 2)
+        .background(item.isDone ? Color.positive.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }

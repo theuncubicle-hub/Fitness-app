@@ -63,9 +63,11 @@ enum WorkoutActions {
         context.insert(we)
         we.workout = workout
         let previous = previousSets(for: exerciseID, excluding: workout, in: context)
-        for i in 0..<max(1, sets) {
+        let timeBased = ActivityCatalog.isTimeBased(info)
+        for i in 0..<(timeBased ? 1 : max(1, sets)) {
             let prev = i < previous.count ? previous[i] : previous.last
-            let set = WorkoutSet(order: i, weightKg: prev?.weightKg ?? 0, reps: prev?.reps ?? reps)
+            let set = WorkoutSet(order: i, weightKg: timeBased ? 0 : prev?.weightKg ?? 0, reps: timeBased ? 0 : prev?.reps ?? reps)
+            if timeBased { set.durationSeconds = prev?.durationSeconds ?? 0; set.distanceMeters = prev?.distanceMeters ?? 0 }
             context.insert(set)
             set.exercise = we
         }

@@ -326,6 +326,9 @@ final class WorkoutSet {
     var isDone: Bool = false
     var kindRaw: String = SetKind.normal.rawValue
     var completedAt: Date?
+    /// For cardio and sports: how long and how far.
+    var durationSeconds: Double = 0
+    var distanceMeters: Double = 0
     var exercise: WorkoutExercise?
 
     init(order: Int, weightKg: Double = 0, reps: Int = 0) {

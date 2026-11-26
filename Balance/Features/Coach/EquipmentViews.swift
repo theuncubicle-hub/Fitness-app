@@ -63,6 +63,7 @@ struct EquipmentEditor: View {
     @State private var selection: Set<String> = []
     @State private var before: Set<String> = []
     @State private var result: EquipmentChangeResult?
+    @State private var owned = OwnedWeights()
 
     var body: some View {
         ScrollView {
@@ -81,6 +82,7 @@ struct EquipmentEditor: View {
                     WeightInput(label: "Lightest dumbbell", kg: $equipmentProfile.dumbbellMinKg, metric: profile.usesMetric).card()
                     WeightInput(label: "Heaviest dumbbell", kg: $equipmentProfile.dumbbellMaxKg, metric: profile.usesMetric).card()
                 }
+                OwnedWeightsEditor(weights: $owned, selection: selection, metric: profile.usesMetric)
                 if !equipmentProfile.isActive {
                     Button("Use this place for workouts") { equipmentProfile.activate(in: context) }.buttonStyle(.soft)
                 }
@@ -99,6 +101,7 @@ struct EquipmentEditor: View {
         .onAppear {
             selection = Set(equipmentProfile.equipment)
             before = equipmentProfile.available
+            owned = equipmentProfile.ownedWeights
         }
         .sheet(item: $result, onDismiss: { dismiss() }) { r in
             NavigationStack { EquipmentChangeView(result: r, profile: profile) }
@@ -108,6 +111,7 @@ struct EquipmentEditor: View {
 
     private func save() {
         equipmentProfile.equipment = Array(selection).sorted()
+        equipmentProfile.ownedWeights = owned
         try? context.save()
         guard equipmentProfile.isActive, var plan = Coach.plan(in: context) else { dismiss(); return }
         let input = Coach.input(profile: profile, context: context)
@@ -217,5 +221,90 @@ struct PlaceSwitcher: View {
         Coach.save(plan, in: context)
         Haptics.success()
         if !swaps.isEmpty || !upgrades.isEmpty { result = EquipmentChangeResult(swaps: swaps, upgrades: upgrades) }
+    }
+}
+
+/// Tap the exact weights she owns. Shown under the equipment list for kettlebells, dumbbells, barbells and bands.
+struct OwnedWeightsEditor: View {
+    @Binding var weights: OwnedWeights
+    var selection: Set<String>
+    var metric: Bool
+
+    private func has(_ k: EquipmentKind) -> Bool { selection.contains(k.rawValue) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if has(.kettlebells) {
+                section("Kettlebells you own", "Tap every weight you have.") {
+                    weightChips(OwnedWeights.kettlebellChoices(metric: metric), selected: $weights.kettlebellsKg)
+                    Toggle("I have two of each (a pair)", isOn: $weights.kettlebellPairs).font(.subheadline)
+                }
+            }
+            if has(.dumbbells) {
+                section("Dumbbells you own", "Tap each pair you have. Leave empty to use the lightest–heaviest range instead.") {
+                    weightChips(OwnedWeights.dumbbellChoices(metric: metric), selected: $weights.dumbbellsKg)
+                }
+            }
+            if has(.barbell) {
+                section("Barbell", "How heavy is the bar?") {
+                    weightChips(OwnedWeights.barbellChoices(metric: metric),
+                                selected: Binding(get: { weights.barbellKg > 0 ? [weights.barbellKg] : [] },
+                                                  set: { weights.barbellKg = $0.last ?? 0 }))
+                }
+                if has(.plates) {
+                    section("Weight plates", "Tap each plate size you have a pair of.") {
+                        weightChips(OwnedWeights.plateChoices(metric: metric), selected: $weights.platesKg)
+                    }
+                }
+            }
+            if has(.bands) {
+                section("Resistance bands", "Which strengths do you have?") {
+                    FlowLayout(spacing: 8) {
+                        ForEach(OwnedWeights.bandLevels, id: \.self) { level in
+                            chip(level, on: weights.bands.contains(level)) {
+                                if let i = weights.bands.firstIndex(of: level) { weights.bands.remove(at: i) } else { weights.bands.append(level) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func section<Content: View>(_ title: String, _ hint: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.headline)
+            Text(hint).font(.footnote).foregroundStyle(.secondary)
+            content()
+        }
+        .card()
+    }
+
+    private func weightChips(_ choices: [Double], selected: Binding<[Double]>) -> some View {
+        FlowLayout(spacing: 8) {
+            ForEach(choices, id: \.self) { kg in
+                let on = selected.wrappedValue.contains { abs($0 - kg) < 0.05 }
+                chip(Units.weight(kg, metric: metric, decimals: 1), on: on) {
+                    var list = selected.wrappedValue
+                    if let i = list.firstIndex(where: { abs($0 - kg) < 0.05 }) { list.remove(at: i) } else { list.append(kg) }
+                    selected.wrappedValue = list.sorted()
+                }
+            }
+        }
+    }
+
+    private func chip(_ text: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button { Haptics.tap(); action() } label: {
+            HStack(spacing: 4) {
+                if on { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
+                Text(text)
+            }
+            .font(.subheadline.weight(.medium).monospacedDigit())
+            .padding(.horizontal, 12)
+            .frame(minHeight: 36)
+            .foregroundStyle(on ? Color.white : Color.primary)
+            .background(on ? Color.accentColor : Color.cardRaised, in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }
