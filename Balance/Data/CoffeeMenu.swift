@@ -235,7 +235,7 @@ enum CoffeeMenu {
 
     /// Nutrition for an order.
     static func nutrition(_ o: DrinkOrder) -> Nutrients {
-        guard let chain = chain(o.chainID), let recipe = chain.menu.first(where: { $0.id == o.recipeID }),
+        guard let chain = CoffeeMenu.chain(o.chainID), let recipe = chain.menu.first(where: { $0.id == o.recipeID }),
               let size = chain.sizes.first(where: { $0.name == o.size }) else { return Nutrients() }
         let cup = size.oz(iced: o.iced) ?? size.hotOz ?? size.icedOz ?? 12
         // Ice takes up about 40% of a cold cup.
@@ -284,14 +284,14 @@ enum CoffeeMenu {
     }
 
     static func title(_ o: DrinkOrder) -> String {
-        guard let chain = chain(o.chainID), let recipe = chain.menu.first(where: { $0.id == o.recipeID }) else { return "Coffee" }
+        guard let chain = CoffeeMenu.chain(o.chainID), let recipe = chain.menu.first(where: { $0.id == o.recipeID }) else { return "Coffee" }
         let temp = recipe.hot && recipe.iced ? (o.iced ? "Iced " : "") : ""
         return "\(temp)\(recipe.name)"
     }
 
     /// What changed from the standard recipe, for the log line.
     static func details(_ o: DrinkOrder) -> String {
-        guard let chain = chain(o.chainID), let recipe = chain.menu.first(where: { $0.id == o.recipeID }),
+        guard let chain = CoffeeMenu.chain(o.chainID), let recipe = chain.menu.first(where: { $0.id == o.recipeID }),
               let size = chain.sizes.first(where: { $0.name == o.size }) else { return o.size }
         let std = standardOrder(chain: chain, recipe: recipe, size: size, iced: o.iced)
         var parts = [o.size]
@@ -309,7 +309,7 @@ enum CoffeeMenu {
 
     static func draft(_ o: DrinkOrder) -> FoodDraft {
         let n = nutrition(o)
-        let chainName = chain(o.chainID)?.name ?? ""
+        let chainName = CoffeeMenu.chain(o.chainID)?.name ?? ""
         let key = "coffee-\(o.chainID)-\(o.recipeID)-" + details(o).lowercased().replacingOccurrences(of: " ", with: "")
             + (o.iced ? "-iced" : "")
         return FoodDraft(key: key, name: title(o), brand: chainName, source: .custom, baseLabel: details(o), baseGrams: nil,
