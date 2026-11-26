@@ -123,6 +123,8 @@ struct CoffeeChain: Identifiable, Hashable {
     let menu: [DrinkRecipe]
     let food: [ChainFood]
     let note: String?
+    /// Share of an iced cup that's milk in milk drinks (the rest is ice and espresso).
+    var icedMilkFactor = 0.62
 
     /// The size to show in search results.
     var everydaySize: CupSize { sizes.count >= 3 ? sizes[sizes.count >= 4 ? 2 : 1] : sizes[0] }
@@ -247,7 +249,7 @@ enum CoffeeMenu {
         var milkOz = 0.0
         switch recipe.base {
         case .latte, .macchiato, .breve, .matcha:
-            milkOz = o.iced ? liquid * 0.85 - Double(o.shots) : cup - 2 - Double(o.shots)
+            milkOz = o.iced ? cup * chain.icedMilkFactor - Double(o.shots) : cup - 2 - Double(o.shots)
         case .cappuccino: milkOz = o.iced ? liquid * 0.6 : cup * 0.55
         case .flatWhite: milkOz = o.iced ? liquid * 0.75 : cup * 0.52
         case .chai, .teaLatte: milkOz = o.iced ? liquid * 0.45 : cup * 0.5
@@ -262,7 +264,7 @@ enum CoffeeMenu {
         switch recipe.base {
         case .brewed, .coldBrew, .icedCoffee, .americano, .nitro: n = n + Nutrients(kcal: 0.3, carbs: 0.05, protein: 0.03, sodium: 0.6) * liquid
         case .chai: n = n + Nutrients(kcal: 14.8, carbs: 3.6, protein: 0.1, sugar: 3.4, sodium: 5) * (o.iced ? liquid * 0.45 : cup * 0.5)
-        case .matcha: n = n + Nutrients(kcal: 30, carbs: 7, protein: 1, sugar: 6.5) * Double(max(1, (o.iced ? size.icedPumps : size.pumps)))
+        case .matcha: n = n + Nutrients(kcal: 16, carbs: 4, protein: 0.3, sugar: 3.5) * Double(max(1, (o.iced ? size.icedPumps : size.pumps)))
         case .refresher: n = n + Nutrients(kcal: 9.4, carbs: 2.3, sugar: 2.1, sodium: 1) * (o.milk == .none ? liquid : liquid * 0.6)
         case .energy: n = n + Nutrients(kcal: 13, carbs: 3.2, sugar: 3.1, sodium: 20) * min(liquid, 8.4 * (cup >= 24 ? 2 : 1))
         case .blended: n = n + Nutrients(kcal: 35, carbs: 9, protein: 0, sugar: 8.5, sodium: 45) * Double(o.iced ? size.icedPumps : size.pumps)

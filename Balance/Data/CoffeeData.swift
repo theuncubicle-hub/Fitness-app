@@ -201,7 +201,7 @@ enum CoffeeData {
             ChainFood(name: "Chocolate Chip Muffin Top", kcal: 370, fat: 17, carbs: 52, protein: 5, sugar: 31, sodium: 310, group: "Snacks"),
             ChainFood(name: "Granola Bar", kcal: 200, fat: 8, carbs: 29, protein: 4, sugar: 12, sodium: 120, group: "Snacks"),
         ],
-        note: "Breves use half & half. Dutch Bros food numbers are rough estimates.")
+        note: "Breves use half & half. Dutch Bros food numbers are rough estimates.", icedMilkFactor: 0.42)
 
     // Other chains: standard drinks plus a few signatures. Food comes from search or Describe it.
     static let timHortons = CoffeeChain(id: "timhortons", name: "Tim Hortons",
