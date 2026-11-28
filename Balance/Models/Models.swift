@@ -256,6 +256,9 @@ final class Workout {
     var clockStarted: Bool = true
     var pausedAt: Date?
     var pausedSeconds: Double = 0
+    /// Checked off in the workout (or done automatically when the guided session finishes).
+    var warmupDone: Bool = false
+    var cooldownDone: Bool = false
     @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.workout)
     var exercises: [WorkoutExercise] = []
 

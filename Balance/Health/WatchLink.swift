@@ -23,6 +23,8 @@ final class WatchLink: NSObject, HKWorkoutSessionDelegate {
                 self.metrics = LiveMetrics()
                 self.isConnected = true
                 self.watchStartedWorkout = true
+                // Catch the watch up on what's next.
+                Task { @MainActor in try? await Task.sleep(for: .seconds(1)); WorkoutRemote.syncWatch() }
             }
         }
     }
@@ -39,8 +41,11 @@ final class WatchLink: NSObject, HKWorkoutSessionDelegate {
         }
     }
 
-    func send(title: String) {
-        guard let session, let data = LiveWorkoutMessage.title(title).encoded() else { return }
+    func send(title: String) { send(.title(title)) }
+
+    /// Tells the watch what's next and whether a countdown is running.
+    func send(_ message: LiveWorkoutMessage) {
+        guard let session, let data = message.encoded() else { return }
         session.sendToRemoteWorkoutSession(data: data) { _, _ in }
     }
 
@@ -60,8 +65,15 @@ final class WatchLink: NSObject, HKWorkoutSessionDelegate {
 
     func workoutSession(_ workoutSession: HKWorkoutSession, didReceiveDataFromRemoteWorkoutSession data: [Data]) {
         for item in data {
-            if case .metrics(let m) = LiveWorkoutMessage.decode(item) {
+            switch LiveWorkoutMessage.decode(item) {
+            case .metrics(let m)?:
                 DispatchQueue.main.async { self.metrics = m }
+            case .completeSet?:
+                Task { @MainActor in WorkoutRemote.completeNextSet() }
+            case .skipRest?:
+                DispatchQueue.main.async { RestTimer.shared.stop() }
+            default:
+                break
             }
         }
     }

@@ -527,7 +527,14 @@ enum ProgramEngine {
     // MARK: Warm-ups and cool-downs
 
     static func warmUp(for day: PlanDay, input: CoachInput) -> [FlexMove] {
-        let patterns = Set(day.items.map(\.pattern))
+        warmUp(patterns: Set(day.items.map(\.pattern)), input: input)
+    }
+
+    static func coolDown(for day: PlanDay, input: CoachInput) -> [FlexMove] {
+        coolDown(patterns: Set(day.items.map(\.pattern)), input: input)
+    }
+
+    static func warmUp(patterns: Set<Pattern>, input: CoachInput) -> [FlexMove] {
         let lower = !patterns.isDisjoint(with: Pattern.allCases.filter(\.isLower))
         let upper = !patterns.isDisjoint(with: Pattern.allCases.filter(\.isUpper))
         var ids = ["march"]
@@ -541,8 +548,7 @@ enum ProgramEngine {
         return filterMoves(ids, input: input)
     }
 
-    static func coolDown(for day: PlanDay, input: CoachInput) -> [FlexMove] {
-        let patterns = Set(day.items.map(\.pattern))
+    static func coolDown(patterns: Set<Pattern>, input: CoachInput) -> [FlexMove] {
         let lower = !patterns.isDisjoint(with: Pattern.allCases.filter(\.isLower))
         let upper = !patterns.isDisjoint(with: Pattern.allCases.filter(\.isUpper))
         var ids: [String] = []

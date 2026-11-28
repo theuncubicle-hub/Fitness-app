@@ -1,6 +1,7 @@
 import Foundation
 import HealthKit
 import Observation
+import WatchKit
 
 /// Runs the workout on the watch: heart rate, calories, and sharing them with the phone.
 @Observable
@@ -14,6 +15,12 @@ final class WorkoutManager: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBui
     private(set) var startDate: Date?
     private(set) var savedSummary: LiveMetrics?
     var lastError: String?
+    /// The next set the phone says is up, e.g. "Goblet squat · Set 2 · 25 lb × 10".
+    private(set) var nextUp: String?
+    /// A countdown running on the phone (rest, warm-up or cool-down step).
+    private(set) var countdownLabel = ""
+    private(set) var countdownEnd: Date?
+    @ObservationIgnored private var countdownTask: Task<Void, Never>?
 
     @ObservationIgnored private var session: HKWorkoutSession?
     @ObservationIgnored private var builder: HKLiveWorkoutBuilder?
@@ -70,7 +77,47 @@ final class WorkoutManager: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBui
         session?.end()
     }
 
+    /// "Done set" on the watch: the phone checks off the set and starts rest.
+    func completeSet() {
+        WKInterfaceDevice.current().play(.click)
+        send(.completeSet)
+    }
+
+    func skipRest() {
+        send(.skipRest)
+        setCountdown(label: "", until: nil)
+    }
+
+    /// Beeps with a tap at 5, 4, 3, 2 and 1 seconds left, then a longer one at zero.
+    private func setCountdown(label: String, until end: Date?) {
+        countdownTask?.cancel()
+        countdownLabel = label
+        countdownEnd = end
+        guard let end else { return }
+        countdownTask = Task { @MainActor [weak self] in
+            var lastBeep = Int.max
+            while !Task.isCancelled {
+                let left = end.timeIntervalSinceNow
+                if left <= 0 { break }
+                let whole = Int(left.rounded(.up))
+                if whole <= 5 && whole < lastBeep {
+                    lastBeep = whole
+                    WKInterfaceDevice.current().play(.click)
+                }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard !Task.isCancelled, let self else { return }
+            if end.timeIntervalSinceNow > -1.5 {
+                WKInterfaceDevice.current().play(.notification)
+            }
+            if self.countdownEnd == end { self.countdownEnd = nil }
+        }
+    }
+
     private func reset() {
+        countdownTask?.cancel()
+        countdownEnd = nil
+        nextUp = nil
         session = nil
         builder = nil
         startDate = nil
@@ -116,6 +163,9 @@ final class WorkoutManager: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBui
             switch LiveWorkoutMessage.decode(item) {
             case .endRequested?: DispatchQueue.main.async { self.end() }
             case .title(let name)?: DispatchQueue.main.async { self.title = name }
+            case .nextUp(let label)?: DispatchQueue.main.async { self.nextUp = label }
+            case .countdown(let label, let until)?:
+                Task { @MainActor in self.setCountdown(label: label, until: until) }
             default: break
             }
         }

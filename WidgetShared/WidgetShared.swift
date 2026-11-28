@@ -156,3 +156,22 @@ struct WorkoutActivityAttributes: ActivityAttributes {
     var kind: String
 }
 #endif
+
+/// Lets the Lock Screen "Done set" button reach the app's workout code.
+/// The app fills this in when it launches; the button runs inside the app.
+enum WorkoutIntentBridge {
+    @MainActor static var completeSet: (() -> Void)?
+}
+
+/// "Done set" on the Lock Screen and Dynamic Island: checks off the next set and starts rest.
+struct CompleteSetIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Done set"
+    static let isDiscoverable = false
+
+    init() {}
+
+    func perform() async throws -> some IntentResult {
+        await MainActor.run { WorkoutIntentBridge.completeSet?() }
+        return .result()
+    }
+}

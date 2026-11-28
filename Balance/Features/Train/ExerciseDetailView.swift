@@ -7,6 +7,9 @@ struct ExerciseDetailView: View {
     let exercise: ExerciseInfo
     var metric: Bool
     var showsHistory: Bool
+    /// Opened mid-workout: lead with a few short cues and tuck the full write-up away.
+    var duringWorkout = false
+    @State private var showFull = false
     @Environment(\.modelContext) private var context
     @State private var sessions: [(date: Date, best: WorkoutSet, volume: Double)] = []
     @Query private var profiles: [UserProfile]
@@ -30,35 +33,32 @@ struct ExerciseDetailView: View {
                     }
                 }
 
-                if let profile = profiles.first {
-                    ExerciseCoachSections(exercise: exercise, profile: profile, part: .before)
-                }
-
-                if showsHistory && !sessions.isEmpty { historySection }
-
-                if !exercise.steps.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("How to").font(.headline)
-                        ForEach(Array(exercise.steps.enumerated()), id: \.offset) { i, step in
-                            HStack(alignment: .top, spacing: 12) {
-                                Text("\(i + 1)")
-                                    .font(.number(13, weight: .bold))
-                                    .foregroundStyle(Color.brand)
-                                    .frame(width: 24, height: 24)
-                                    .background(Color.brand.opacity(0.12), in: Circle())
-                                Text(step).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                if duringWorkout {
+                    let cues = Self.cues(for: exercise)
+                    if !cues.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Quick cues").font(.headline)
+                            ForEach(cues, id: \.self) { cue in
+                                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                    Circle().fill(Color.brand).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+                                    Text(cue).font(.body.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+                                }
                             }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .card()
                     }
-                    .card()
-                }
-
-                if let profile = profiles.first {
-                    ExerciseCoachSections(exercise: exercise, profile: profile, part: .after)
-                    Button { chatTopic = ChatTopic(question: nil, exercise: exercise) } label: {
-                        Label("Ask the coach about this exercise", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity)
+                    Button {
+                        withAnimation(.snappy) { showFull.toggle() }
+                    } label: {
+                        Label(showFull ? "Hide full instructions" : "Show full instructions",
+                              systemImage: showFull ? "chevron.up" : "chevron.down")
+                            .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.soft)
+                }
+                if !duringWorkout || showFull {
+                    fullDetails
                 }
             }
             .padding(Metrics.gutter)
@@ -69,6 +69,62 @@ struct ExerciseDetailView: View {
         .sheet(item: $chatTopic) { t in
             if let profile = profiles.first { CoachChatView(profile: profile, focus: t.exercise, starter: t.question) }
         }
+    }
+
+    @ViewBuilder private var fullDetails: some View {
+        if let profile = profiles.first {
+            ExerciseCoachSections(exercise: exercise, profile: profile, part: .before)
+        }
+
+        if showsHistory && !sessions.isEmpty { historySection }
+
+        if !exercise.steps.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("How to").font(.headline)
+                ForEach(Array(exercise.steps.enumerated()), id: \.offset) { i, step in
+                    HStack(alignment: .top, spacing: 12) {
+                        Text("\(i + 1)")
+                            .font(.number(13, weight: .bold))
+                            .foregroundStyle(Color.brand)
+                            .frame(width: 24, height: 24)
+                            .background(Color.brand.opacity(0.12), in: Circle())
+                        Text(step).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .card()
+        }
+
+        if let profile = profiles.first {
+            ExerciseCoachSections(exercise: exercise, profile: profile, part: .after)
+            Button { chatTopic = ChatTopic(question: nil, exercise: exercise) } label: {
+                Label("Ask the coach about this exercise", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.soft)
+        }
+    }
+
+    /// A handful of one-line cues: set up, position, the main movement and the top mistake to avoid.
+    static func cues(for exercise: ExerciseInfo) -> [String] {
+        func first(_ text: String) -> String? {
+            let sentences = text.replacingOccurrences(of: "\n", with: " ")
+                .split(whereSeparator: { ".!?".contains($0) })
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+            return sentences.first { s in
+                let l = s.lowercased()
+                return !l.hasPrefix("tip") && !l.contains("starting position") && !l.hasPrefix("repeat") && s.count > 3
+            }.map { $0 + "." }
+        }
+        var out: [String] = []
+        let coach = CoachLibrary.shared.exercise(exercise.id)
+        if let c = coach {
+            out += [first(c.setup), first(c.position)].compactMap { $0 }
+        }
+        out += exercise.steps.prefix(3).compactMap(first)
+        if let mistake = coach?.mistakes.first { out.append("Avoid: \(mistake)") }
+        var seen = Set<String>()
+        return Array(out.filter { seen.insert($0.lowercased()).inserted }.prefix(6))
     }
 
     private var historySection: some View {

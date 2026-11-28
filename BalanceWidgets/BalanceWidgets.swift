@@ -294,7 +294,7 @@ struct StartWalkControl: ControlWidget {
 struct WorkoutLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: WorkoutActivityAttributes.self) { context in
-            LiveActivityView(state: context.state, name: context.attributes.name)
+            LiveActivityView(state: context.state, name: context.attributes.name, kind: context.attributes.kind)
                 .activityBackgroundTint(BrandColor.phase(context.state.phaseKey))
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
@@ -308,9 +308,15 @@ struct WorkoutLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack {
-                        Text(context.state.detail).font(.caption)
+                        Text(context.state.detail).font(.caption).lineLimit(2)
                         Spacer()
                         if let steps = context.state.steps { Label(steps.formatted(), systemImage: "shoeprints.fill").font(.caption) }
+                        if context.attributes.kind == "workout" {
+                            Button(intent: CompleteSetIntent()) {
+                                Label("Done set", systemImage: "checkmark").font(.caption.weight(.semibold))
+                            }
+                            .tint(BrandColor.accent)
+                        }
                     }
                     .foregroundStyle(.secondary)
                 }
@@ -338,6 +344,7 @@ struct WorkoutLiveActivity: Widget {
 struct LiveActivityView: View {
     let state: WorkoutActivityAttributes.ContentState
     let name: String
+    var kind: String = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -366,7 +373,20 @@ struct LiveActivityView: View {
             if state.progress > 0 {
                 ProgressView(value: state.progress).tint(.white)
             }
-            Text(state.detail).font(.caption).opacity(0.9)
+            HStack(alignment: .center, spacing: 10) {
+                Text(state.detail).font(.caption).opacity(0.9).lineLimit(2)
+                if kind == "workout" {
+                    Spacer(minLength: 4)
+                    Button(intent: CompleteSetIntent()) {
+                        Label("Done set", systemImage: "checkmark")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(BrandColor.phase(state.phaseKey))
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .background(.white, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
         .foregroundStyle(.white)
         .padding(16)

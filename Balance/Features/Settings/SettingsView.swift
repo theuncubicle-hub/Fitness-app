@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var editGoals = false
     @State private var showAssessment = false
     @AppStorage("todayDetailed") private var detailed = true
+    @AppStorage(Beeper.enabledKey) private var countdownBeeps = true
     private let appearance = AppAppearance.shared
     private let theme = ThemeSettings.shared
 
@@ -68,6 +69,9 @@ struct SettingsView: View {
                     }
                     NavigationLink { WidgetSettingsView() } label: {
                         menuLabel("Widgets", value: "", symbol: "square.grid.2x2")
+                    }
+                    Toggle(isOn: $countdownBeeps) {
+                        menuLabel("Countdown beeps", value: "", symbol: "speaker.wave.2")
                     }
                     Picker(selection: $profile.usesMetric) {
                         Text("Pounds").tag(false)

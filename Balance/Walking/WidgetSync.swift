@@ -67,23 +67,39 @@ enum LiveActivities {
 
     static var workoutStart: Date?
     static var workoutName = ""
+    /// The next set, shown under the timer with a "Done set" button.
+    static var nextSet: String?
 
     static func startWorkout(name: String) {
         workoutStart = Date()
         workoutName = name
-        start(name: name, kind: "workout", state: .init(phase: "Lifting", phaseKey: "lift", title: name, startedAt: Date(),
-                                                        endsAt: nil, detail: "Workout in progress", steps: nil, progress: 0))
+        nextSet = nil
+        start(name: name, kind: "workout", state: liftState())
+        WorkoutRemote.syncWatch()
     }
+
+    private static func liftState() -> WorkoutActivityAttributes.ContentState {
+        .init(phase: "Lifting", phaseKey: "lift", title: workoutName, startedAt: workoutStart ?? Date(),
+              endsAt: nil, detail: nextSet.map { "Next: \($0)" } ?? "Workout in progress", steps: nil, progress: 0)
+    }
+
+    private static var resting: Date?
 
     static func workoutRest(until end: Date?) {
         guard let started = workoutStart else { return }
+        resting = end
         if let end {
             update(.init(phase: "Rest", phaseKey: "rest", title: workoutName, startedAt: started, endsAt: end,
-                         detail: "Next set when the timer ends", steps: nil, progress: 0))
+                         detail: nextSet.map { "Next: \($0)" } ?? "Next set when the timer ends", steps: nil, progress: 0))
         } else {
-            update(.init(phase: "Lifting", phaseKey: "lift", title: workoutName, startedAt: started, endsAt: nil,
-                         detail: "Workout in progress", steps: nil, progress: 0))
+            update(liftState())
         }
+    }
+
+    static func workoutNext(_ label: String?) {
+        nextSet = label
+        guard workoutStart != nil else { return }
+        if let resting, resting > Date() { workoutRest(until: resting) } else { update(liftState()) }
     }
 
     static func endWorkout() {

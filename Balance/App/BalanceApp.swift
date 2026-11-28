@@ -1,4 +1,5 @@
 import SwiftData
+import UserNotifications
 import SwiftUI
 
 @main
@@ -15,6 +16,8 @@ struct BalanceApp: App {
             fatalError("Could not open the database: \(error)")
         }
         WatchLink.shared.activate()
+        WorkoutRemote.setUp(container)
+        UNUserNotificationCenter.current().delegate = NotificationGate.shared
         FoodDatabase.shared.loadIfNeeded()
         // Wake for new steps (even in the background) so the widgets stay current.
         let container = self.container

@@ -76,6 +76,7 @@ struct SessionView: View {
 
     var body: some View {
         TabView {
+            if manager.nextUp != nil || manager.countdownEnd != nil { setsPage }
             metricsPage
             controlsPage
         }
@@ -106,6 +107,37 @@ struct SessionView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 4)
+        }
+    }
+
+    /// Next set, "Done set" and the rest countdown, so she doesn't have to pick up her phone.
+    private var setsPage: some View {
+        TimelineView(.periodic(from: .now, by: 0.5)) { context in
+            VStack(spacing: 6) {
+                if let end = manager.countdownEnd, end > context.date {
+                    Text(manager.countdownLabel.uppercased()).font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+                    Text(end.timeIntervalSince(context.date).rounded(.up).watchClock)
+                        .font(.system(size: 40, weight: .semibold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(Color.accentColor)
+                } else if let next = manager.nextUp {
+                    Text("UP NEXT").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+                    Text(next).font(.footnote.weight(.semibold)).multilineTextAlignment(.center).lineLimit(3)
+                        .minimumScaleFactor(0.8)
+                }
+                if manager.countdownEnd != nil, manager.countdownLabel == "Rest" {
+                    if let next = manager.nextUp {
+                        Text(next).font(.caption2).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.center)
+                    }
+                    Button("Skip rest") { manager.skipRest() }
+                        .font(.footnote)
+                } else if manager.nextUp != nil {
+                    Button { manager.completeSet() } label: {
+                        Label("Done set", systemImage: "checkmark").font(.headline)
+                    }
+                    .tint(.green)
+                }
+            }
+            .frame(maxWidth: .infinity)
         }
     }
 

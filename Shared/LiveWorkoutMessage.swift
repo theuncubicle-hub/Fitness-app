@@ -8,6 +8,14 @@ enum LiveWorkoutMessage: Codable {
     case endRequested
     /// Phone → watch: name of the workout so the watch can show it.
     case title(String)
+    /// Phone → watch: the next set to do, e.g. "Goblet squat · Set 2 · 25 lb × 10". Nil when every set is done.
+    case nextUp(String?)
+    /// Phone → watch: a countdown is running (rest, warm-up or cool-down step). Nil `until` clears it.
+    case countdown(label: String, until: Date?)
+    /// Watch → phone: she tapped "Done set" on the watch.
+    case completeSet
+    /// Watch → phone: skip the rest timer.
+    case skipRest
 
     func encoded() -> Data? { try? JSONEncoder().encode(self) }
     static func decode(_ data: Data) -> LiveWorkoutMessage? { try? JSONDecoder().decode(LiveWorkoutMessage.self, from: data) }

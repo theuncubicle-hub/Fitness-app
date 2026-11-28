@@ -292,7 +292,7 @@
 "Put one heel on a low step or bench, leg straight.",
 "Hinge forward from your hips with a flat back until you feel a stretch."
 ],
-"image": "hamstring-stretch",
+"image": null,
 "symbol": "figure.flexibility",
 "sides": true,
 "level": 1,
@@ -314,7 +314,7 @@
 "Pull one heel toward your glutes.",
 "Keep your knees together."
 ],
-"image": "quad-stretch",
+"image": null,
 "symbol": "figure.flexibility",
 "sides": true,
 "level": 1,
@@ -383,7 +383,7 @@
 "Place your forearm on a doorframe.",
 "Gently turn your body away until you feel the stretch."
 ],
-"image": "chest-and-front-of-shoulder-stretch",
+"image": null,
 "symbol": "figure.flexibility",
 "sides": true,
 "level": 1,
@@ -406,7 +406,7 @@
 "Reach one arm overhead and bend the elbow.",
 "Gently press the elbow with your other hand."
 ],
-"image": "overhead-triceps",
+"image": "triceps-stretch",
 "symbol": "figure.flexibility",
 "sides": true,
 "level": 1,
@@ -519,7 +519,7 @@
 "Reach one arm overhead.",
 "Lean gently to the other side."
 ],
-"image": "overhead-lat",
+"image": "standing-lateral-stretch",
 "symbol": "figure.flexibility",
 "sides": true,
 "level": 1,
@@ -995,7 +995,7 @@
 "Cross one ankle over the other knee.",
 "Pull the bottom thigh toward you."
 ],
-"image": "lying-glute",
+"image": null,
 "symbol": "figure.flexibility",
 "sides": true,
 "level": 1,

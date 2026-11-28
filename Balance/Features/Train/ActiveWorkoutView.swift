@@ -15,6 +15,9 @@ struct ActiveWorkoutView: View {
     @State private var confirmDiscard = false
     @State private var infoFor: ExerciseInfo?
     @State private var chatTopic: ChatTopic?
+    @State private var guided: GuidedLaunch?
+    @State private var warmMoves: [FlexMove] = []
+    @State private var coolMoves: [FlexMove] = []
     @Environment(WorkoutPresenter.self) private var presenter
     private let rest = RestTimer.shared
     private let watch = WatchLink.shared
@@ -26,6 +29,9 @@ struct ActiveWorkoutView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     header
+                    if !workout.exercises.isEmpty {
+                        routineRow(warmUp: true)
+                    }
                     ForEach(workout.orderedExercises) { exercise in
                         ExerciseBlock(exercise: exercise,
                                       info: ExerciseLibrary.shared.exercise(exercise.exerciseID, custom: custom),
@@ -38,6 +44,9 @@ struct ActiveWorkoutView: View {
                         Label("Add exercises", systemImage: "plus").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.soft)
+                    if !workout.exercises.isEmpty {
+                        routineRow(warmUp: false)
+                    }
                     Button("Discard workout", role: .destructive) { confirmDiscard = true }
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
@@ -89,10 +98,21 @@ struct ActiveWorkoutView: View {
                 }
             }
             .sheet(item: $infoFor) { e in
-                NavigationStack { ExerciseDetailView(exercise: e, metric: profile.usesMetric, showsHistory: true) }
+                NavigationStack { ExerciseDetailView(exercise: e, metric: profile.usesMetric, showsHistory: true, duringWorkout: true) }
             }
             .sheet(item: $chatTopic) { t in
                 CoachChatView(profile: profile, focus: t.exercise, starter: t.question)
+            }
+            .fullScreenCover(item: $guided) { g in
+                GuidedSessionView(title: g.warmUp ? "Warm-up" : "Cool-down", steps: g.steps) {
+                    if g.warmUp { workout.warmupDone = true } else { workout.cooldownDone = true }
+                }
+            }
+            .onChange(of: doneSets) { WorkoutRemote.syncWatch() }
+            .onChange(of: workout.exercises.count) { WorkoutRemote.syncWatch() }
+            .task(id: workout.exercises.count) {
+                warmMoves = routineMoves(warmUp: true)
+                coolMoves = routineMoves(warmUp: false)
             }
             .confirmationDialog(doneSets == 0 ? "No sets are checked off yet" : "Finish workout?",
                                 isPresented: $confirmFinish, titleVisibility: .visible) {
@@ -173,6 +193,60 @@ struct ActiveWorkoutView: View {
             }
         }
         .padding(.top, 4)
+    }
+
+    struct GuidedLaunch: Identifiable {
+        let id = UUID()
+        let warmUp: Bool
+        let steps: [GuidedStep]
+    }
+
+    /// The moves for this workout's warm-up or cool-down, picked from the exercises in it.
+    private func routineMoves(warmUp: Bool) -> [FlexMove] {
+        let input = Coach.input(profile: profile, context: context)
+        let patterns = Set(workout.exercises.compactMap { CoachLibrary.shared.exercise($0.exerciseID)?.pattern })
+        return warmUp ? ProgramEngine.warmUp(patterns: patterns, input: input)
+                      : ProgramEngine.coolDown(patterns: patterns, input: input)
+    }
+
+    /// Warm-up at the top and cool-down at the bottom, each with a play button and a check-off.
+    private func routineRow(warmUp: Bool) -> some View {
+        let done = warmUp ? workout.warmupDone : workout.cooldownDone
+        let moves = warmUp ? warmMoves : coolMoves
+        let minutes = max(1, GuidedStep.steps(for: moves).reduce(0) { $0 + $1.seconds } / 60)
+        return HStack(spacing: 12) {
+            Button {
+                guided = GuidedLaunch(warmUp: warmUp, steps: GuidedStep.steps(for: moves))
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: warmUp ? "flame" : "wind").foregroundStyle(Color.brand)
+                        .frame(width: 40, height: 40).background(Color.brand.opacity(0.12), in: Circle())
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(warmUp ? "Warm-up" : "Cool-down").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                        Text("\(minutes) min · \(moves.count) moves · tap to start").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(Color.brand)
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(moves.isEmpty)
+            Button {
+                if warmUp { workout.warmupDone.toggle() } else { workout.cooldownDone.toggle() }
+                done ? Haptics.tap() : Haptics.success()
+            } label: {
+                Image(systemName: "checkmark")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(done ? Color.white : Color.secondary)
+                    .frame(width: 40, height: 36)
+                    .background(done ? Color.positive : Color.cardRaised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(done ? "Mark \(warmUp ? "warm-up" : "cool-down") not done" : "Check off \(warmUp ? "warm-up" : "cool-down")")
+        }
+        .card(padding: 12)
+        .overlay(RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous)
+            .stroke(Color.positive, lineWidth: done ? 2 : 0))
     }
 
     private func finish() {

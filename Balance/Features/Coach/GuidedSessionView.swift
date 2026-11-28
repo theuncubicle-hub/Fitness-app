@@ -22,9 +22,13 @@ struct GuidedStep: Identifiable, Hashable {
 struct GuidedSessionView: View {
     let title: String
     let steps: [GuidedStep]
+    /// Called when every step is done (used to check off the warm-up or cool-down in a workout).
+    var onFinish: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var index = 0
     @State private var remaining = 0
+    /// Seconds of "get set" before each step's timer starts, so she can get into position.
+    @State private var getSet = 0
     @State private var running = false
     @State private var finished = false
     @AppStorage("guidedVoice") private var voice = true
@@ -57,10 +61,17 @@ struct GuidedSessionView: View {
             while running && !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard running else { break }
-                if remaining > 1 {
+                if getSet > 0 {
+                    getSet -= 1
+                    if getSet == 0 {
+                        Haptics.tap()
+                        sendCountdown()
+                    }
+                } else if remaining > 1 {
                     remaining -= 1
-                    if remaining == 3 { Haptics.tap() }
+                    Beeper.shared.countdown(secondsLeft: remaining)
                 } else {
+                    Beeper.shared.finish()
                     advance()
                 }
             }
@@ -92,7 +103,14 @@ struct GuidedSessionView: View {
 
             ZStack {
                 ProgressRing(progress: s.seconds > 0 ? Double(s.seconds - remaining) / Double(s.seconds) : 0, lineWidth: 8)
-                Text(TimeInterval(remaining).clock).font(.number(28, weight: .bold).monospacedDigit())
+                if getSet > 0 && running {
+                    VStack(spacing: 0) {
+                        Text("Get set").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        Text("\(getSet)").font(.number(28, weight: .bold).monospacedDigit())
+                    }
+                } else {
+                    Text(TimeInterval(remaining).clock).font(.number(28, weight: .bold).monospacedDigit())
+                }
             }
             .frame(width: 110, height: 110)
 
@@ -119,7 +137,13 @@ struct GuidedSessionView: View {
                     .disabled(index == 0)
                 Button {
                     running.toggle()
-                    if running { speak(s) }
+                    if running {
+                        // First start of a step: say the stretch, then give her a moment before the timer.
+                        if remaining == s.seconds { getSet = voice ? 4 : 3; speak(s) } else { sendCountdown() }
+                    } else {
+                        getSet = 0
+                        WatchLink.shared.send(.countdown(label: title, until: nil))
+                    }
                 } label: {
                     Image(systemName: running ? "pause.fill" : "play.fill")
                         .font(.title)
@@ -148,17 +172,26 @@ struct GuidedSessionView: View {
         guard steps.indices.contains(i) else { return }
         index = i
         remaining = steps[i].seconds
-        if running { speak(steps[i]) }
+        if running {
+            getSet = voice ? 4 : 3
+            WatchLink.shared.send(.countdown(label: title, until: nil))
+            speak(steps[i])
+        }
+    }
+
+    /// Shows this step's countdown on the watch (it taps for the last 5 seconds too).
+    private func sendCountdown() {
+        WatchLink.shared.send(.countdown(label: title, until: Date().addingTimeInterval(TimeInterval(remaining))))
     }
 
     private func advance() {
         if index + 1 < steps.count {
-            Haptics.success()
             go(to: index + 1)
         } else {
             running = false
             finished = true
-            Haptics.success()
+            WatchLink.shared.send(.countdown(label: title, until: nil))
+            onFinish?()
             if voice { say("Session complete. Nice work.") }
         }
     }
@@ -167,7 +200,7 @@ struct GuidedSessionView: View {
         guard voice else { return }
         var text = s.move.name
         if let side = s.side { text += ", \(side.lowercased())" }
-        text += ". \(s.seconds) seconds."
+        text += ". Get set."
         say(text)
     }
 
@@ -180,7 +213,9 @@ struct GuidedSessionView: View {
     }
 
     private func stop() {
+        if running { WatchLink.shared.send(.countdown(label: title, until: nil)) }
         running = false
+        getSet = 0
         speaker.stopSpeaking(at: .immediate)
     }
 }
