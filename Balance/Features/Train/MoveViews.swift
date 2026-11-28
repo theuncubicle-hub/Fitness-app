@@ -14,8 +14,9 @@ extension TrainingPlan {
                 if p.days[i].name == "Active day" { p.days[i].name = "Cardio and stretch day" }
             } else {
                 n += 1
-                if !p.days[i].name.hasPrefix("Workout ") { p.days[i].name = "Workout \(n)" }
                 if p.days[i].focus == "Full body" { p.days[i].focus = "Whole body" }
+                // "Workout 2 · Arms and back": the number plus what it works.
+                if !p.days[i].name.hasPrefix("Workout ") { p.days[i].name = "Workout \(n) · \(p.days[i].focus)" }
             }
         }
         return p
@@ -66,7 +67,7 @@ struct WeekPlanCard: View {
                 Button { open(day) } label: {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("UP NEXT").font(.caption.weight(.bold)).foregroundStyle(Color.brand)
-                        Text(day.isActive ? day.name : "\(day.name): \(day.focus)").font(.title3.weight(.bold)).foregroundStyle(.primary)
+                        Text(day.isActive || day.name.contains(day.focus) ? day.name : "\(day.name): \(day.focus)").font(.title3.weight(.bold)).foregroundStyle(.primary)
                         Text(day.isActive ? day.focus : "\(day.preview) · about \(plan.sessionMinutes) min")
                             .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.leading)
                     }

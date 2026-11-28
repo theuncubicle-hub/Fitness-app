@@ -55,7 +55,11 @@ struct GuidedSessionView: View {
                 }
             }
         }
-        .onAppear { if let s = step { remaining = s.seconds } }
+        .onAppear {
+            if let s = step { remaining = s.seconds }
+            // Keep the screen on so the timer and voice keep going through every stretch.
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
         .task(id: running) {
             guard running else { return }
             while running && !Task.isCancelled {
@@ -76,7 +80,10 @@ struct GuidedSessionView: View {
                 }
             }
         }
-        .onDisappear { stop() }
+        .onDisappear {
+            stop()
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
     }
 
     private func stepView(_ s: GuidedStep) -> some View {

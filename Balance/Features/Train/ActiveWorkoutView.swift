@@ -103,13 +103,15 @@ struct ActiveWorkoutView: View {
             .sheet(item: $chatTopic) { t in
                 CoachChatView(profile: profile, focus: t.exercise, starter: t.question)
             }
-            .fullScreenCover(item: $guided) { g in
+            .fullScreenCover(item: $guided, onDismiss: { UIApplication.shared.isIdleTimerDisabled = true }) { g in
                 GuidedSessionView(title: g.warmUp ? "Warm-up" : "Cool-down", steps: g.steps) {
                     if g.warmUp { workout.warmupDone = true } else { workout.cooldownDone = true }
                 }
             }
             .onChange(of: doneSets) { WorkoutRemote.syncWatch() }
             .onChange(of: workout.exercises.count) { WorkoutRemote.syncWatch() }
+            .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+            .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
             .task(id: workout.exercises.count) {
                 warmMoves = routineMoves(warmUp: true)
                 coolMoves = routineMoves(warmUp: false)

@@ -50,7 +50,7 @@ enum Coach {
 
     @discardableResult
     static func startWorkout(day: PlanDay, in context: ModelContext) -> Workout {
-        let workout = Workout(name: day.name == day.focus ? day.name : "\(day.name) · \(day.focus)")
+        let workout = Workout(name: day.name.contains(day.focus) ? day.name : "\(day.name) · \(day.focus)")
         workout.planDayID = day.id
         workout.clockStarted = false
         context.insert(workout)

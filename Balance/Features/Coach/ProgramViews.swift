@@ -82,7 +82,9 @@ struct PlanDayView: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(day.name).font(.largeTitle.weight(.bold))
-                    Text(day.focus).font(.headline).foregroundStyle(Color.brand)
+                    if !day.name.contains(day.focus) {
+                        Text(day.focus).font(.headline).foregroundStyle(Color.brand)
+                    }
                     Text(day.why).font(.subheadline).foregroundStyle(.secondary)
                 }
 
