@@ -216,6 +216,7 @@ struct LabelScanView: View {
     @Environment(\.modelContext) private var context
 
     @State private var showCamera = false
+    @State private var showPhotos = false
     @State private var photoItem: PhotosPickerItem?
     @State private var image: UIImage?
     @State private var reading = false
@@ -267,30 +268,37 @@ struct LabelScanView: View {
             .fullScreenCover(isPresented: $showCamera) {
                 CameraPicker { img in Task { await read(img) } }.ignoresSafeArea()
             }
+            .photosPicker(isPresented: $showPhotos, selection: $photoItem, matching: .images)
             .onChange(of: photoItem) { _, item in
                 guard let item else { return }
                 Task {
                     if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) { await read(img) }
+                    photoItem = nil
                 }
             }
             .onAppear {
+                // She chooses camera or photos herself; nothing opens on its own.
                 if let prefill { name = prefill.name; brand = prefill.brand }
-                if image == nil && parsed == nil { showCamera = true }
             }
         }
     }
 
     private var intro: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Image(systemName: "doc.text.viewfinder").font(.largeTitle).foregroundStyle(Color.accentColor)
-            Text("Take a photo of the Nutrition Facts panel").font(.headline)
-            Text("Hold the phone flat over the label so the whole panel fits and the text is sharp. Everything is read on your iPhone.")
+            Image(systemName: "doc.text.viewfinder").font(.largeTitle).foregroundStyle(Color.brand)
+            Text("Add from a Nutrition Facts label").font(.headline)
+            Text("Use a photo of the whole panel. It's read on your iPhone, and you check the numbers before saving.")
                 .font(.subheadline).foregroundStyle(.secondary)
-            Button("Take photo") { showCamera = true }.buttonStyle(.primary)
-            PhotosPicker(selection: $photoItem, matching: .images) {
-                Label("Choose from photos", systemImage: "photo").frame(maxWidth: .infinity)
+            Button { showCamera = true } label: {
+                Label("Take a photo", systemImage: "camera").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.soft)
+            .buttonStyle(.primary)
+            Button { showPhotos = true } label: {
+                Label("Choose from my photos", systemImage: "photo.on.rectangle").font(.headline).frame(maxWidth: .infinity, minHeight: 54)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Color.brand)
+            .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .card()
     }
@@ -344,7 +352,11 @@ struct LabelScanView: View {
             }
             .card(padding: 14)
 
-            Button("Retake photo") { showCamera = true }.buttonStyle(.soft).frame(maxWidth: .infinity)
+            HStack {
+                Button("Retake photo") { showCamera = true }.buttonStyle(.soft)
+                Button("Pick another photo") { showPhotos = true }.buttonStyle(.soft)
+            }
+            .frame(maxWidth: .infinity)
             Button("Save food") { save() }
                 .buttonStyle(.primary)
                 .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || kcal <= 0)

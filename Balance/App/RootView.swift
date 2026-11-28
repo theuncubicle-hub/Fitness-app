@@ -14,6 +14,7 @@ struct RootView: View {
                 OnboardingView(existing: profiles.first)
             }
         }
+        .tint(Color.brand)
         .onAppear(perform: syncHealthFlag)
         .onChange(of: profiles.first?.healthEnabled) { _, _ in syncHealthFlag() }
         .onChange(of: scenePhase) { _, phase in
@@ -43,7 +44,27 @@ struct RootView: View {
     }
 }
 
-enum AppTab: Hashable { case today, train, coach, progress, me }
+enum AppTab: Hashable { case today, food, move, progress, more }
+
+/// Opens the coach from the "Ask Coach" button on any tab.
+@Observable
+final class CoachPresenter {
+    var isPresented = false
+}
+
+struct AskCoachButton: View {
+    @Bindable var profile: UserProfile
+    @Environment(CoachPresenter.self) private var coach
+
+    var body: some View {
+        Button { coach.isPresented = true } label: {
+            Label("Ask Coach", systemImage: "sparkles")
+                .font(.subheadline.weight(.semibold))
+                .labelStyle(.titleAndIcon)
+        }
+        .accessibilityLabel("Ask Coach")
+    }
+}
 
 /// Shared state for the workout in progress.
 @Observable
@@ -71,6 +92,7 @@ struct MainTabs: View {
     private var activeWorkouts: [Workout]
     @State private var tab: AppTab = .today
     @State private var presenter = WorkoutPresenter()
+    @State private var coach = CoachPresenter()
     @State private var showAssessment = false
     @AppStorage("assessmentPrompted") private var assessmentPrompted = false
     @Environment(\.scenePhase) private var scenePhase
@@ -81,23 +103,36 @@ struct MainTabs: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            TodayView(profile: profile)
+            TodayView(profile: profile, openTab: { tab = $0 })
                 .tabItem { Label("Today", systemImage: "circle.dashed.inset.filled") }
                 .tag(AppTab.today)
+            AddFoodView(day: Date().startOfDay, meal: Meal.now, asTab: true, profile: profile)
+                .tabItem { Label("Food", systemImage: "fork.knife") }
+                .tag(AppTab.food)
             TrainView(profile: profile)
-                .tabItem { Label("Train", systemImage: "dumbbell") }
-                .tag(AppTab.train)
-            CoachView(profile: profile)
-                .tabItem { Label("Coach", systemImage: "sparkles") }
-                .tag(AppTab.coach)
+                .tabItem { Label("Move", systemImage: "figure.run") }
+                .tag(AppTab.move)
             ProgressScreen(profile: profile)
                 .tabItem { Label("Progress", systemImage: "chart.line.uptrend.xyaxis") }
                 .tag(AppTab.progress)
             SettingsView(profile: profile)
-                .tabItem { Label("Me", systemImage: "person.crop.circle") }
-                .tag(AppTab.me)
+                .tabItem { Label("More", systemImage: "line.3.horizontal") }
+                .tag(AppTab.more)
         }
         .environment(presenter)
+        .environment(coach)
+        .sheet(isPresented: $coach.isPresented) {
+            CoachView(profile: profile, inSheet: true)
+                .environment(presenter)
+                .environment(coach)
+        }
+        .onChange(of: presenter.isPresented) { _, showing in
+            // Starting a workout from the coach: close the coach first, then open the workout.
+            guard showing, coach.isPresented else { return }
+            presenter.isPresented = false
+            coach.isPresented = false
+            Task { try? await Task.sleep(for: .milliseconds(450)); presenter.isPresented = true }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let workout = activeWorkouts.first, !presenter.isPresented {
                 ActiveWorkoutBar(workout: workout) { presenter.isPresented = true }
@@ -171,7 +206,7 @@ extension MainTabs {
             let id = Walking.suggested(data, assessment: profile.assessment, gear: gear)
             walkLaunch = WalkPrograms.program(id, level: profile.assessment?.level ?? .completeBeginner, gear: gear)
         case .workout:
-            if !activeWorkouts.isEmpty { presenter.isPresented = true } else { tab = .train }
+            if !activeWorkouts.isEmpty { presenter.isPresented = true } else { tab = .move }
         }
     }
 }
@@ -189,12 +224,12 @@ struct ActiveWorkoutBar: View {
                     .font(.headline)
                     .foregroundStyle(.white)
                     .frame(width: 36, height: 36)
-                    .background(Color.accentColor, in: Circle())
+                    .background(Color.brand, in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
                     Text(workout.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
                         if let remaining = rest.remaining {
-                            Text("Rest \(remaining.clock)").font(.caption.monospacedDigit()).foregroundStyle(Color.accentColor)
+                            Text("Rest \(remaining.clock)").font(.caption.monospacedDigit()).foregroundStyle(Color.brand)
                         } else {
                             Text(workout.duration.clock).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         }

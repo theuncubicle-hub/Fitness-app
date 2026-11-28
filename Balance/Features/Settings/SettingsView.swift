@@ -1,14 +1,15 @@
 import SwiftData
 import SwiftUI
 
+/// The More tab: profile, plan settings, app settings and help, in one menu.
 struct SettingsView: View {
     @Bindable var profile: UserProfile
-    @Environment(\.modelContext) private var context
     @Query(sort: \WeightEntry.date, order: .reverse) private var weights: [WeightEntry]
     @State private var editGoals = false
-    @State private var confirmErase = false
-    @State private var exportURL: URL?
     @State private var showAssessment = false
+    @AppStorage("todayDetailed") private var detailed = true
+    private let appearance = AppAppearance.shared
+    private let theme = ThemeSettings.shared
 
     private var targets: DailyTargets { DailyTargets.make(profile: profile, currentWeightKg: weights.first?.kg) }
 
@@ -18,13 +19,13 @@ struct SettingsView: View {
                 Section {
                     Button { editGoals = true } label: {
                         HStack(spacing: 14) {
-                            Image(systemName: "target")
-                                .font(.title3.weight(.semibold)).foregroundStyle(.white)
-                                .frame(width: 44, height: 44)
-                                .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            Text(String(profile.name.prefix(1)).uppercased().ifEmpty("B"))
+                                .font(.title3.weight(.bold)).foregroundStyle(.white)
+                                .frame(width: 48, height: 48)
+                                .background(Color.brand, in: Circle())
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(targets.calories) cal a day").font(.headline).foregroundStyle(.primary)
-                                Text(goalSummary).font(.caption).foregroundStyle(.secondary)
+                                Text(profile.name.isEmpty ? "Your profile" : profile.name).font(.headline).foregroundStyle(.primary)
+                                Text(profileLine).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                             }
                             Spacer()
                             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
@@ -32,105 +33,146 @@ struct SettingsView: View {
                     }
                 }
 
-                Section {
+                Section("My plan") {
+                    row("Goals and calories", value: "\(targets.calories) cal", symbol: "target") { editGoals = true }
                     Button { showAssessment = true } label: {
-                        Label(profile.assessment == nil ? "Take the fitness assessment" : "Retake the fitness assessment", systemImage: "list.clipboard")
+                        menuLabel(profile.assessment == nil ? "Take the fitness assessment" : "Fitness assessment",
+                                  value: profile.assessment?.level.label ?? "", symbol: "list.clipboard")
                     }
-                    if let a = profile.assessment {
-                        LabeledContent("Level", value: a.level.label)
-                        LabeledContent(a.allGoals.count > 1 ? "Goals" : "Goal", value: a.allGoals.map(\.label).joined(separator: ", "))
+                    NavigationLink { NutritionSettingsView(profile: profile) } label: {
+                        menuLabel("Macros", value: "\(targets.proteinG) g protein", symbol: "chart.pie")
+                    }
+                    NavigationLink { WeighInSettingsView() } label: {
+                        menuLabel("Weigh-ins", value: WeighInSchedule.load().summary, symbol: "scalemass")
                     }
                     NavigationLink { EquipmentListView(profile: profile) } label: {
-                        Label("Equipment and places", systemImage: "dumbbell")
+                        menuLabel("Equipment and places", value: "", symbol: "dumbbell")
                     }
                     NavigationLink { CardioGearView(metric: profile.usesMetric) } label: {
-                        Label("Cardio machines at home", systemImage: "figure.walk.treadmill")
+                        menuLabel("Cardio machines at home", value: "", symbol: "figure.walk.treadmill")
                     }
-                } header: {
-                    Text("Training")
-                } footer: {
-                    Text("Updating your assessment or equipment adjusts your plan and keeps your progress.")
                 }
 
-                Section("Nutrition") {
-                    Picker("Macro split", selection: macroPreset) {
-                        ForEach(MacroPreset.allCases) { Text($0.label).tag($0) }
+                Section("App") {
+                    NavigationLink { ThemeSettingsView() } label: {
+                        menuLabel("Theme and colors", value: theme.mode == .automatic ? "Seasonal" : appearance.accent.label, symbol: "paintpalette")
                     }
-                    LabeledContent("Protein", value: "\(targets.proteinG) g")
-                    LabeledContent("Carbs", value: "\(targets.carbsG) g")
-                    LabeledContent("Fat", value: "\(targets.fatG) g")
-                    Toggle("Add exercise calories to budget", isOn: $profile.addExerciseCalories)
-                }
-
-                Section {
-                    Toggle("Hide numbers on Lock Screen", isOn: Binding(
-                        get: { AppGroup.defaults.bool(forKey: AppGroup.hideOnLockKey) },
-                        set: { AppGroup.defaults.set($0, forKey: AppGroup.hideOnLockKey); WidgetSync.update(context) }))
-                } header: {
-                    Text("Widgets")
-                } footer: {
-                    Text("Add Balance widgets from your Home Screen or Lock Screen: touch and hold, tap Edit, then Add Widget. Control Center buttons are under Add a Control.")
-                }
-
-                Section("Units") {
-                    Picker("Weight", selection: $profile.usesMetric) {
+                    Picker(selection: $detailed) {
+                        Text("Detailed").tag(true)
+                        Text("Simple").tag(false)
+                    } label: {
+                        menuLabel("Today screen", value: "", symbol: "rectangle.grid.1x2")
+                    }
+                    NavigationLink { HealthSettingsView(profile: profile) } label: {
+                        menuLabel("Apple Health and Watch", value: profile.healthEnabled ? "On" : "Off", symbol: "heart")
+                    }
+                    NavigationLink { WidgetSettingsView() } label: {
+                        menuLabel("Widgets", value: "", symbol: "square.grid.2x2")
+                    }
+                    Picker(selection: $profile.usesMetric) {
                         Text("Pounds").tag(false)
                         Text("Kilograms").tag(true)
+                    } label: {
+                        menuLabel("Units", value: "", symbol: "ruler")
                     }
                 }
 
-                Section {
-                    Toggle(isOn: Binding(get: { profile.healthEnabled }, set: { setHealth($0) })) {
-                        Label("Apple Health", systemImage: "heart.fill")
-                    }
-                    .disabled(!HealthManager.shared.isAvailable)
-                } header: {
-                    Text("Connections")
-                } footer: {
-                    Text("Saves food, weight and workouts to Health, and reads steps, active calories and weight from your scale or watch. You can fine-tune this in the Health app under Sharing → Apps → Balance.")
-                }
-
-                Section {
-                    if let exportURL {
-                        ShareLink(item: exportURL) { Label("Share export file", systemImage: "square.and.arrow.up") }
-                    } else {
-                        Button { exportURL = DataExport.make(context: context) } label: {
-                            Label("Export my data", systemImage: "arrow.down.doc")
-                        }
-                    }
-                    Button(role: .destructive) { confirmErase = true } label: {
-                        Label("Erase all data", systemImage: "trash")
-                    }
-                } header: {
-                    Text("Your data")
-                } footer: {
-                    Text("Everything you log, including your assessment and health answers, stays on this iPhone. Balance has no account and no servers. The coach's AI runs on your iPhone. The only thing that ever goes online is a scanned barcode number, to look up the food.")
+                Section("Help") {
+                    NavigationLink { HelpView() } label: { menuLabel("How Balance works", value: "", symbol: "questionmark.circle") }
+                    NavigationLink { DataPrivacyView() } label: { menuLabel("Your data and privacy", value: "", symbol: "lock.shield") }
                 }
             }
             .scrollContentBackground(.hidden)
             .screenBackground()
-            .navigationTitle("Me")
+            .navigationTitle("More")
             .fullScreenCover(isPresented: $showAssessment) { AssessmentFlow(profile: profile) }
             .sheet(isPresented: $editGoals) {
                 NavigationStack { GoalsEditor(profile: profile) }
             }
-            .confirmationDialog("Erase everything?", isPresented: $confirmErase, titleVisibility: .visible) {
-                Button("Erase all data", role: .destructive, action: eraseAll)
-            } message: {
-                Text("This deletes all food, workouts, routines, plans, equipment and weigh-ins from this iPhone. It can't be undone. Data already saved in Apple Health stays there.")
-            }
+        }
+    }
+
+    private var profileLine: String {
+        var parts: [String] = []
+        if let a = profile.assessment { parts.append(a.goal.label) }
+        if let w = weights.first { parts.append(Units.weight(w.kg, metric: profile.usesMetric)) }
+        parts.append(goalSummary)
+        return parts.joined(separator: " · ")
+    }
+
+    private func row(_ title: String, value: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { menuLabel(title, value: value, symbol: symbol) }
+    }
+
+    private func menuLabel(_ title: String, value: String, symbol: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.brand)
+                .frame(width: 30, height: 30)
+                .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            Text(title).foregroundStyle(.primary)
+            Spacer(minLength: 8)
+            if !value.isEmpty { Text(value).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
         }
     }
 
     private var goalSummary: String {
         let change = profile.weeklyChangeKg
         let pace = Units.weight(abs(change), metric: profile.usesMetric)
-        let verb = change < -0.01 ? "Lose \(pace)/week" : change > 0.01 ? "Gain \(pace)/week" : "Maintain weight"
-        return "\(verb) · goal \(Units.weight(profile.goalWeightKg, metric: profile.usesMetric))"
+        return change < -0.01 ? "Lose \(pace)/week" : change > 0.01 ? "Gain \(pace)/week" : "Maintain weight"
     }
+}
 
-    private var macroPreset: Binding<MacroPreset> {
-        Binding(get: { MacroPreset.matching(profile) }, set: { $0.apply(to: profile) })
+private extension String {
+    func ifEmpty(_ fallback: String) -> String { isEmpty ? fallback : self }
+}
+
+struct NutritionSettingsView: View {
+    @Bindable var profile: UserProfile
+    @Query(sort: \WeightEntry.date, order: .reverse) private var weights: [WeightEntry]
+    private var targets: DailyTargets { DailyTargets.make(profile: profile, currentWeightKg: weights.first?.kg) }
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Macro split", selection: Binding(get: { MacroPreset.matching(profile) }, set: { $0.apply(to: profile) })) {
+                    ForEach(MacroPreset.allCases) { Text($0.label).tag($0) }
+                }
+                LabeledContent("Calories", value: "\(targets.calories)")
+                LabeledContent("Protein", value: "\(targets.proteinG) g")
+                LabeledContent("Carbs", value: "\(targets.carbsG) g")
+                LabeledContent("Fat", value: "\(targets.fatG) g")
+            }
+            Section {
+                Toggle("Add exercise calories to budget", isOn: $profile.addExerciseCalories)
+            } footer: {
+                Text("When on, calories you burn from workouts and walks are added to what you can eat that day.")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .screenBackground()
+        .navigationTitle("Macros")
+    }
+}
+
+struct HealthSettingsView: View {
+    @Bindable var profile: UserProfile
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(isOn: Binding(get: { profile.healthEnabled }, set: { setHealth($0) })) {
+                    Label("Apple Health", systemImage: "heart.fill")
+                }
+                .disabled(!HealthManager.shared.isAvailable)
+            } footer: {
+                Text("Saves food, weight and workouts to Health, and reads steps, active calories and weight from your scale or watch. When it's on, workouts and walks can start the matching workout on your Apple Watch when you tap Start. You can fine-tune this in the Health app under Sharing › Apps › Balance.")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .screenBackground()
+        .navigationTitle("Apple Health and Watch")
     }
 
     private func setHealth(_ on: Bool) {
@@ -143,6 +185,87 @@ struct SettingsView: View {
         } else {
             profile.healthEnabled = false
             HealthManager.shared.isEnabled = false
+        }
+    }
+}
+
+struct WidgetSettingsView: View {
+    @Environment(\.modelContext) private var context
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Hide numbers on Lock Screen", isOn: Binding(
+                    get: { AppGroup.defaults.bool(forKey: AppGroup.hideOnLockKey) },
+                    set: { AppGroup.defaults.set($0, forKey: AppGroup.hideOnLockKey); WidgetSync.update(context) }))
+            } footer: {
+                Text("Add Balance widgets from your Home Screen or Lock Screen: touch and hold, tap Edit, then Add Widget. Control Center buttons are under Add a Control.")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .screenBackground()
+        .navigationTitle("Widgets")
+    }
+}
+
+struct HelpView: View {
+    private let topics: [(String, String, String)] = [
+        ("circle.dashed.inset.filled", "Today", "Your calories left, protein, carbs and fat, and every meal. Tap protein, carbs or fat to see which foods added up. The + button logs food, a weigh-in or starts a workout."),
+        ("fork.knife", "Food", "Search anything: grocery items, restaurants and coffee shops. Scan a barcode or a nutrition label, build a coffee drink, or describe a meal for an estimate."),
+        ("figure.run", "Move", "Your plan's workouts for the week, plus walks, runs, rides, yoga and sports. Nothing starts until you press Start. Workouts can record on your Apple Watch."),
+        ("chart.line.uptrend.xyaxis", "Progress", "Weight trend, workouts and how you're doing against your goals."),
+        ("sparkles", "Ask Coach", "Questions about food, workouts or your plan. The coach runs on your iPhone."),
+        ("line.3.horizontal", "More", "Goals, weigh-in days, equipment, theme and colors, Apple Health and your data."),
+    ]
+
+    var body: some View {
+        List {
+            ForEach(topics, id: \.1) { t in
+                HStack(alignment: .top, spacing: 14) {
+                    Image(systemName: t.0).font(.title3).foregroundStyle(Color.brand).frame(width: 30)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(t.1).font(.headline)
+                        Text(t.2).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .screenBackground()
+        .navigationTitle("How Balance works")
+    }
+}
+
+struct DataPrivacyView: View {
+    @Environment(\.modelContext) private var context
+    @State private var confirmErase = false
+    @State private var exportURL: URL?
+
+    var body: some View {
+        Form {
+            Section {
+                if let exportURL {
+                    ShareLink(item: exportURL) { Label("Share export file", systemImage: "square.and.arrow.up") }
+                } else {
+                    Button { exportURL = DataExport.make(context: context) } label: {
+                        Label("Export my data", systemImage: "arrow.down.doc")
+                    }
+                }
+                Button(role: .destructive) { confirmErase = true } label: {
+                    Label("Erase all data", systemImage: "trash")
+                }
+            } footer: {
+                Text("Everything you log, including your assessment and health answers, stays on this iPhone. Balance has no account and no servers. The coach's AI runs on your iPhone. The only thing that ever goes online is a scanned barcode number, to look up the food.")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .screenBackground()
+        .navigationTitle("Your data and privacy")
+        .confirmationDialog("Erase everything?", isPresented: $confirmErase, titleVisibility: .visible) {
+            Button("Erase all data", role: .destructive, action: eraseAll)
+        } message: {
+            Text("This deletes all food, workouts, routines, plans, equipment and weigh-ins from this iPhone. It can't be undone. Data already saved in Apple Health stays there.")
         }
     }
 

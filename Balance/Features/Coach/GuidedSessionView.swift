@@ -77,9 +77,9 @@ struct GuidedSessionView: View {
                 } else {
                     Image(systemName: s.move.symbol)
                         .font(.system(size: 80, weight: .light))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.brand)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous))
+                        .background(Color.brand.opacity(0.08), in: RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous))
                 }
             }
             .frame(height: 220)
@@ -87,7 +87,7 @@ struct GuidedSessionView: View {
             VStack(spacing: 4) {
                 Text(s.move.name).font(.title2.weight(.bold)).multilineTextAlignment(.center)
                 if !s.move.sanskrit.isEmpty { Text(s.move.sanskrit).font(.subheadline).foregroundStyle(.secondary) }
-                if let side = s.side { Text(side).font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentColor) }
+                if let side = s.side { Text(side).font(.subheadline.weight(.semibold)).foregroundStyle(Color.brand) }
             }
 
             ZStack {
@@ -99,7 +99,7 @@ struct GuidedSessionView: View {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(s.move.steps.enumerated()), id: \.offset) { i, text in
                     HStack(alignment: .top, spacing: 8) {
-                        Text("\(i + 1).").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentColor)
+                        Text("\(i + 1).").font(.subheadline.weight(.semibold)).foregroundStyle(Color.brand)
                         Text(text).font(.subheadline)
                     }
                 }
@@ -125,7 +125,7 @@ struct GuidedSessionView: View {
                         .font(.title)
                         .foregroundStyle(.white)
                         .frame(width: 72, height: 72)
-                        .background(Color.accentColor, in: Circle())
+                        .background(Color.brand, in: Circle())
                 }
                 Button { advance() } label: { Image(systemName: "forward.fill").font(.title2) }
             }
@@ -236,15 +236,15 @@ struct FlexibilityView: View {
                     } label: {
                         HStack(spacing: 12) {
                             Image(systemName: r.style == "yoga" ? "figure.yoga" : "figure.flexibility")
-                                .font(.title3).foregroundStyle(Color.accentColor)
+                                .font(.title3).foregroundStyle(Color.brand)
                                 .frame(width: 44, height: 44)
-                                .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(r.name).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                                 Text("\(r.minutes) min · \(r.detail)").font(.caption).foregroundStyle(.secondary).lineLimit(2)
                             }
                             Spacer()
-                            Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(Color.accentColor)
+                            Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(Color.brand)
                         }
                         .card(padding: 12)
                     }
@@ -285,13 +285,13 @@ struct FlexThumb: View {
     var size: CGFloat = 46
     var body: some View {
         if let ex = move.exercise {
-            ExerciseThumb(exercise: ex, size: size)
+            ExerciseThumb(exercise: ex, size: size, photo: true)
         } else {
             Image(systemName: move.symbol)
                 .font(.system(size: size * 0.42))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Color.brand)
                 .frame(width: size, height: size)
-                .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
 }
@@ -312,8 +312,8 @@ struct FlexMoveDetail: View {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(move.steps.enumerated()), id: \.offset) { i, s in
                         HStack(alignment: .top, spacing: 10) {
-                            Text("\(i + 1)").font(.number(13, weight: .bold)).foregroundStyle(Color.accentColor)
-                                .frame(width: 24, height: 24).background(Color.accentColor.opacity(0.12), in: Circle())
+                            Text("\(i + 1)").font(.number(13, weight: .bold)).foregroundStyle(Color.brand)
+                                .frame(width: 24, height: 24).background(Color.brand.opacity(0.12), in: Circle())
                             Text(s).font(.subheadline)
                         }
                     }

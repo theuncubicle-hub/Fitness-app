@@ -34,7 +34,6 @@ struct BalanceApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .tint(Color.accentColor)
         }
         .modelContainer(container)
     }

@@ -15,6 +15,13 @@ struct TrainView: View {
     @State private var showActiveAlert = false
     @State private var planDay: PlanDay?
     @State private var showAssessment = false
+    @State private var cardioKind: ActivityKind?
+    @State private var cardioLaunch: WalkProgram?
+    @State private var showStrengthPicker = false
+    @State private var showExtra = false
+    @State private var showWalks = false
+    @State private var showStretch = false
+    @Query(sort: \WeightEntry.date, order: .reverse) private var weights: [WeightEntry]
 
     var body: some View {
         NavigationStack {
@@ -22,7 +29,11 @@ struct TrainView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     PlanReader { plan in
                         if let plan {
-                            ProgramCard(plan: plan, profile: profile) { planDay = $0 }
+                            WeekPlanCard(plan: plan, profile: profile, open: { planDay = $0 }, addExtra: { showExtra = true })
+                                .sheet(isPresented: $showExtra) {
+                                    ExtraWorkoutSheet(plan: plan, repeatDay: { planDay = $0 }, cardio: { pick($0) },
+                                                      stretch: { showStretch = true }, ownWorkout: { pick(.strength) })
+                                }
                         } else {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("Get a plan made for you").font(.headline)
@@ -34,23 +45,12 @@ struct TrainView: View {
                         }
                     }
 
+                    SectionTitle(title: "Start an activity")
+                    ActivityGrid { pick($0) }
+                    Text("Each one opens a Ready screen. Nothing starts until you tap Start.")
+                        .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+
                     WalkingCard(profile: profile)
-
-                    Button { start(nil) } label: {
-                        Label("Start empty workout", systemImage: "plus")
-                    }
-                    .buttonStyle(.primary)
-
-                    NavigationLink { FlexibilityView(profile: profile) } label: {
-                        HStack {
-                            Label("Stretch and yoga", systemImage: "figure.yoga")
-                                .font(.subheadline.weight(.semibold))
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                        }
-                        .card(padding: 16)
-                    }
-                    .buttonStyle(.plain)
 
                     SectionTitle(title: "Routines", trailing: "New") { newRoutine() }
 
@@ -95,7 +95,29 @@ struct TrainView: View {
             }
             .scrollIndicators(.hidden)
             .screenBackground()
-            .navigationTitle("Train")
+            .navigationTitle("Move")
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { AskCoachButton(profile: profile) } }
+            .navigationDestination(isPresented: $showWalks) { WalkHubView(profile: profile) }
+            .navigationDestination(isPresented: $showStretch) { FlexibilityView(profile: profile) }
+            .sheet(item: $cardioKind) { kind in
+                CardioSetupView(kind: kind) { p in
+                    Task { try? await Task.sleep(for: .milliseconds(350)); cardioLaunch = p }
+                }
+            }
+            .fullScreenCover(item: $cardioLaunch) { p in
+                let data = Walking.load(context)
+                WalkSessionView(model: WalkSessionModel(program: p, metric: profile.usesMetric,
+                                                        bodyWeightKg: weights.first?.kg ?? profile.startWeightKg, firstName: profile.name,
+                                                        stepsToday: Walking.steps(on: Date(), data), stepGoal: data.stepGoal))
+            }
+            .sheet(isPresented: $showStrengthPicker) {
+                ExercisePickerView { ids in
+                    guard !ids.isEmpty, active.isEmpty else { return }
+                    let workout = WorkoutActions.start(routine: nil, in: context)
+                    for id in ids { WorkoutActions.add(exerciseID: id, to: workout, in: context) }
+                    Task { try? await Task.sleep(for: .milliseconds(400)); presenter.isPresented = true }
+                }
+            }
             .sheet(item: $editingRoutine) { routine in
                 RoutineEditorView(routine: routine, profile: profile)
             }
@@ -107,6 +129,18 @@ struct TrainView: View {
             } message: {
                 Text("Finish or discard it before starting another.")
             }
+        }
+    }
+
+    /// What each activity tile opens. Nothing starts on its own.
+    private func pick(_ kind: ActivityKind) {
+        switch kind {
+        case .strength:
+            guard active.isEmpty else { showActiveAlert = true; return }
+            showStrengthPicker = true
+        case .walk: showWalks = true
+        case .stretch: showStretch = true
+        default: cardioKind = kind
         }
     }
 
@@ -200,11 +234,11 @@ struct WorkoutSummaryRow: View {
     var body: some View {
         HStack(spacing: 12) {
             VStack(spacing: 0) {
-                Text(workout.startedAt.formatted(.dateTime.month(.abbreviated))).font(.caption2.weight(.semibold)).foregroundStyle(Color.accentColor)
+                Text(workout.startedAt.formatted(.dateTime.month(.abbreviated))).font(.caption2.weight(.semibold)).foregroundStyle(Color.brand)
                 Text(workout.startedAt.formatted(.dateTime.day())).font(.number(18, weight: .bold))
             }
             .frame(width: 46, height: 46)
-            .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(Color.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
                 Text(workout.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                 Text(details).font(.caption).foregroundStyle(.secondary).lineLimit(1)

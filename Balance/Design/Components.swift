@@ -4,7 +4,7 @@ import SwiftUI
 struct ProgressRing: View {
     var progress: Double
     var lineWidth: CGFloat = 14
-    var tint: Color = .accentColor
+    var tint: Color = Color.brand
 
     var body: some View {
         ZStack {
@@ -31,12 +31,16 @@ struct MacroBar: View {
     var value: Double
     var target: Int
     var color: Color
+    var showsChevron = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
+                if showsChevron {
+                    Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(.tertiary)
+                }
             }
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(value.whole).font(.number(17))
@@ -96,9 +100,9 @@ struct EmptyStateView: View {
         VStack(spacing: 10) {
             Image(systemName: symbol)
                 .font(.system(size: 30, weight: .medium))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Color.brand)
                 .frame(width: 64, height: 64)
-                .background(Color.accentColor.opacity(0.12), in: Circle())
+                .background(Color.brand.opacity(0.12), in: Circle())
             Text(title).font(.headline)
             Text(message).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }

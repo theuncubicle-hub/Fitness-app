@@ -7,7 +7,7 @@ struct PlanReader<Content: View>: View {
     @ViewBuilder var content: (TrainingPlan?) -> Content
 
     var body: some View {
-        content(docs.first.flatMap { try? JSONDecoder().decode(TrainingPlan.self, from: $0.data) })
+        content(docs.first.flatMap { try? JSONDecoder().decode(TrainingPlan.self, from: $0.data) }?.friendly())
     }
 }
 
@@ -33,7 +33,7 @@ struct ProgramCard: View {
                         Image(systemName: day.isActive ? "figure.walk" : "figure.strengthtraining.traditional")
                             .font(.title3).foregroundStyle(.white)
                             .frame(width: 46, height: 46)
-                            .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .background(Color.brand, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Up next: \(day.name)").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                             Text(day.isActive ? day.focus : "\(day.focus) · \(day.items.count) exercises").font(.caption).foregroundStyle(.secondary)
@@ -52,7 +52,7 @@ struct ProgramCard: View {
                                 .font(.caption.weight(.semibold))
                                 .padding(.horizontal, 10).padding(.vertical, 6)
                                 .foregroundStyle(i == plan.nextDayIndex % max(1, plan.days.count) ? Color.white : Color.primary)
-                                .background(i == plan.nextDayIndex % max(1, plan.days.count) ? Color.accentColor : Color.cardRaised, in: Capsule())
+                                .background(i == plan.nextDayIndex % max(1, plan.days.count) ? Color.brand : Color.cardRaised, in: Capsule())
                         }
                         .buttonStyle(.plain)
                     }
@@ -82,7 +82,7 @@ struct PlanDayView: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(day.name).font(.largeTitle.weight(.bold))
-                    Text(day.focus).font(.headline).foregroundStyle(Color.accentColor)
+                    Text(day.focus).font(.headline).foregroundStyle(Color.brand)
                     Text(day.why).font(.subheadline).foregroundStyle(.secondary)
                 }
 
@@ -136,14 +136,14 @@ struct PlanDayView: View {
     private func sessionRow(title: String, subtitle: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Image(systemName: symbol).foregroundStyle(Color.accentColor)
-                    .frame(width: 40, height: 40).background(Color.accentColor.opacity(0.12), in: Circle())
+                Image(systemName: symbol).foregroundStyle(Color.brand)
+                    .frame(width: 40, height: 40).background(Color.brand.opacity(0.12), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                     Text(subtitle).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(Color.accentColor)
+                Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(Color.brand)
             }
             .card(padding: 12)
         }
@@ -163,7 +163,7 @@ struct PlanDayView: View {
                         Text(prescription(item, coachEx: coachEx, metric: input.metric)).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Image(systemName: isOpen ? "chevron.up" : "questionmark.circle").foregroundStyle(Color.accentColor)
+                    Image(systemName: isOpen ? "chevron.up" : "questionmark.circle").foregroundStyle(Color.brand)
                 }
             }
             .buttonStyle(.plain)

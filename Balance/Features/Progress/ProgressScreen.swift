@@ -92,11 +92,11 @@ struct ProgressScreen: View {
                     ForEach(points) { p in
                         AreaMark(x: .value("Date", p.date), yStart: .value("Base", lo), yEnd: .value("Weight", Units.weightValue(p.kg, metric: metric)))
                             .interpolationMethod(.monotone)
-                            .foregroundStyle(LinearGradient(colors: [Color.accentColor.opacity(0.22), Color.accentColor.opacity(0)],
+                            .foregroundStyle(LinearGradient(colors: [Color.brand.opacity(0.22), Color.brand.opacity(0)],
                                                             startPoint: .top, endPoint: .bottom))
                         LineMark(x: .value("Date", p.date), y: .value("Weight", Units.weightValue(p.kg, metric: metric)))
                             .interpolationMethod(.monotone)
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(Color.brand)
                             .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     }
                 }
@@ -144,7 +144,7 @@ struct ProgressScreen: View {
             Chart {
                 ForEach(days) { d in
                     BarMark(x: .value("Day", d.day, unit: .day), y: .value("Calories", d.kcal), width: .ratio(0.55))
-                        .foregroundStyle(d.kcal > Double(targets.calories) ? Color.accentColor.opacity(0.55) : Color.accentColor)
+                        .foregroundStyle(d.kcal > Double(targets.calories) ? Color.brand.opacity(0.55) : Color.brand)
                         .cornerRadius(5)
                 }
                 RuleMark(y: .value("Budget", targets.calories))
@@ -189,7 +189,7 @@ struct ProgressScreen: View {
             }
             Chart(weeks) { w in
                 BarMark(x: .value("Week", w.week, unit: .weekOfYear), y: .value("Workouts", w.count), width: .ratio(0.55))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.brand)
                     .cornerRadius(5)
             }
             .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) }

@@ -114,8 +114,16 @@ struct ActiveWorkoutView: View {
     private var readyCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Ready when you are").font(.headline)
-            Text("Look over your exercises and get set up. The clock starts when you tap Start.")
+            Text(workout.exercises.isEmpty ? "What are you doing today? The clock and your Apple Watch start when you tap Start."
+                 : "Look over your exercises and get set up. The clock and your Apple Watch start when you tap Start.")
                 .font(.subheadline).foregroundStyle(.secondary)
+            if workout.exercises.isEmpty {
+                Button { showPicker = true } label: {
+                    Label("Add exercises", systemImage: "plus").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.primary)
+                Text("Add at least one exercise to start.").font(.footnote).foregroundStyle(.secondary)
+            }
             Button {
                 Haptics.success()
                 WorkoutActions.beginClock(workout)
@@ -123,6 +131,7 @@ struct ActiveWorkoutView: View {
                 Label("Start workout", systemImage: "play.fill").frame(maxWidth: .infinity)
             }
             .buttonStyle(.primary)
+            .disabled(workout.exercises.isEmpty)
         }
         .card()
     }
@@ -206,7 +215,7 @@ struct ExerciseBlock: View {
                 Button { if let info { showInfo(info) } } label: {
                     HStack(spacing: 12) {
                         ExerciseThumb(exercise: info, size: 44)
-                        Text(exercise.name).font(.headline).foregroundStyle(Color.accentColor).lineLimit(2)
+                        Text(exercise.name).font(.headline).foregroundStyle(Color.brand).lineLimit(2)
                             .multilineTextAlignment(.leading)
                     }
                 }
@@ -230,7 +239,7 @@ struct ExerciseBlock: View {
             }
 
             if let targetText {
-                Label(targetText, systemImage: "target").font(.footnote.weight(.medium)).foregroundStyle(Color.accentColor)
+                Label(targetText, systemImage: "target").font(.footnote.weight(.medium)).foregroundStyle(Color.brand)
             }
 
             TextField("Notes", text: $exercise.notes, axis: .vertical)
@@ -416,8 +425,8 @@ struct RestTimerBar: View {
                 VStack(spacing: 10) {
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
-                            Capsule().fill(Color.accentColor.opacity(0.18))
-                            Capsule().fill(Color.accentColor).frame(width: geo.size.width * rest.progress)
+                            Capsule().fill(Color.brand.opacity(0.18))
+                            Capsule().fill(Color.brand).frame(width: geo.size.width * rest.progress)
                         }
                     }
                     .frame(height: 5)

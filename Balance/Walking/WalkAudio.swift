@@ -1,4 +1,5 @@
 import AVFoundation
+import HealthKit
 import Foundation
 
 /// Sounds for guided walks: chimes, countdown beeps, an optional step beat, and the voice coach.
@@ -139,6 +140,9 @@ enum WalkCoach {
 
     static func start(_ program: WalkProgram, name: String) -> String {
         let hi = name.isEmpty ? "" : "\(name), "
+        if program.activity != .walking && program.activity != .hiking {
+            return "\(hi)let's go. \(program.isOpenEnded ? "I'll keep time." : "\(program.minutes) minutes.")"
+        }
         if program.isOpenEnded { return pick(["\(hi)let's go. I'll count your steps and time.", "Free walk started. Enjoy it."]) }
         return pick([
             "\(hi)let's do your \(program.name.lowercased()). \(program.minutes) minutes. Start easy.",
@@ -158,7 +162,7 @@ enum WalkCoach {
         case .cooldown: line = pick(["Cool down. Slow and easy for \(minutes).", "Last part. Bring it down for \(minutes)."])
         case .move: line = "\(s.title). \(s.cue)"
         case .mindful: line = s.cue
-        case .free: line = ""
+        case .free, .active: line = ""
         }
         if let mph = s.speedMph {
             line += " Set the \(s.device) to \(WalkPrograms.speedText(mph, metric: metric))"

@@ -93,9 +93,9 @@ struct ExerciseAnimation: View {
             } else {
                 Image(systemName: "figure.strengthtraining.traditional")
                     .font(.system(size: 28))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.brand)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.accentColor.opacity(0.1))
+                    .background(Color.brand.opacity(0.1))
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
@@ -110,24 +110,80 @@ struct ExerciseAnimation: View {
 }
 
 /// Small still thumbnail for lists.
+/// One consistent icon per body area for every exercise. Photos live in the exercise's how-to page.
 struct ExerciseThumb: View {
     let exercise: ExerciseInfo?
     var size: CGFloat = 48
+    /// Guided sessions show the demo photo instead.
+    var photo = false
 
     var body: some View {
         Group {
-            if let exercise, let img = ExerciseLibrary.shared.image(exercise, frame: 0) {
-                Image(uiImage: img).resizable().scaledToFill()
+            if photo, let exercise, let img = ExerciseLibrary.shared.image(exercise, frame: 0) {
+                Image(uiImage: img).resizable().scaledToFill().background(Color.white)
             } else {
-                Image(systemName: exercise.flatMap(ActivityCatalog.symbol(for:)) ?? "dumbbell.fill")
-                    .font(.system(size: size * 0.38))
-                    .foregroundStyle(Color.accentColor)
+                let area = BodyArea.of(exercise)
+                Image(systemName: exercise.flatMap(ActivityCatalog.symbol(for:)) ?? area.symbol)
+                    .font(.system(size: size * 0.42, weight: .semibold))
+                    .foregroundStyle(area.color)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.accentColor.opacity(0.12))
+                    .background(area.color.opacity(0.14))
             }
         }
         .frame(width: size, height: size)
-        .background(Color.white)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
+enum BodyArea {
+    case legs, back, chest, shoulders, arms, core, stretch, cardio, sports, other
+
+    static func of(_ e: ExerciseInfo?) -> BodyArea {
+        guard let e else { return .other }
+        if e.category == "sports" { return .sports }
+        if e.category == "cardio" || ActivityCatalog.isTimeBased(e) { return .cardio }
+        if e.category == "stretching" { return .stretch }
+        switch e.primary.first ?? "" {
+        case "quadriceps", "hamstrings", "calves", "glutes", "adductors", "abductors": return .legs
+        case "lats", "middle back", "lower back", "traps": return .back
+        case "chest": return .chest
+        case "shoulders", "neck": return .shoulders
+        case "biceps", "triceps", "forearms": return .arms
+        case "abdominals": return .core
+        default: return .other
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .legs: return "figure.strengthtraining.functional"
+        case .back: return "figure.climbing"
+        case .chest: return "figure.strengthtraining.traditional"
+        case .shoulders: return "figure.arms.open"
+        case .arms: return "dumbbell.fill"
+        case .core: return "figure.core.training"
+        case .stretch: return "figure.flexibility"
+        case .cardio: return "heart.fill"
+        case .sports: return "sportscourt.fill"
+        case .other: return "figure.mixed.cardio"
+        }
+    }
+
+    var color: Color {
+        let hex: UInt32
+        switch self {
+        case .legs: hex = 0x0E7C7B
+        case .back: hex = 0x2559B8
+        case .chest: hex = 0x7A5AD8
+        case .shoulders: hex = 0x4B5BC4
+        case .arms: hex = 0x9A4FB0
+        case .core: hex = 0xB07A0E
+        case .stretch: hex = 0x2E8A5A
+        case .cardio: hex = 0xC0392B
+        case .sports: hex = 0xC2650E
+        case .other: hex = 0x56686C
+        }
+        return Color(uiColor: UIColor(hex: hex))
     }
 }

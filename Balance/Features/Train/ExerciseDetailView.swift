@@ -20,7 +20,7 @@ struct ExerciseDetailView: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text(exercise.name).font(.title2.weight(.semibold))
-                    FlowChips(items: exercise.primary.map { $0.capitalized }, tint: .accentColor)
+                    FlowChips(items: exercise.primary.map { $0.capitalized }, tint: Color.brand)
                     if !exercise.secondary.isEmpty {
                         FlowChips(items: exercise.secondary.map { $0.capitalized }, tint: .secondary)
                     }
@@ -43,9 +43,9 @@ struct ExerciseDetailView: View {
                             HStack(alignment: .top, spacing: 12) {
                                 Text("\(i + 1)")
                                     .font(.number(13, weight: .bold))
-                                    .foregroundStyle(Color.accentColor)
+                                    .foregroundStyle(Color.brand)
                                     .frame(width: 24, height: 24)
-                                    .background(Color.accentColor.opacity(0.12), in: Circle())
+                                    .background(Color.brand.opacity(0.12), in: Circle())
                                 Text(step).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -78,15 +78,15 @@ struct ExerciseDetailView: View {
                 Spacer()
                 if let best = sessions.map(\.best).max(by: { oneRepMax($0) < oneRepMax($1) }) {
                     Text("Best: \(Units.weight(best.weightKg, metric: metric)) × \(best.reps)")
-                        .font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
+                        .font(.caption.weight(.semibold)).foregroundStyle(Color.brand)
                 }
             }
             Chart(sessions, id: \.date) { s in
                 LineMark(x: .value("Date", s.date), y: .value("Est. 1 rep max", Units.weightValue(oneRepMax(s.best), metric: metric)))
                     .interpolationMethod(.monotone)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.brand)
                 PointMark(x: .value("Date", s.date), y: .value("Est. 1 rep max", Units.weightValue(oneRepMax(s.best), metric: metric)))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.brand)
             }
             .chartYAxisLabel("Est. 1-rep max (\(Units.weightUnit(metric: metric)))")
             .frame(height: 160)

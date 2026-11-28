@@ -15,9 +15,9 @@ struct EquipmentListView: View {
                     Button { editing = p } label: {
                         HStack(spacing: 12) {
                             Image(systemName: p.place.symbol)
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(Color.brand)
                                 .frame(width: 36, height: 36)
-                                .background(Color.accentColor.opacity(0.12), in: Circle())
+                                .background(Color.brand.opacity(0.12), in: Circle())
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(p.name).font(.headline).foregroundStyle(.primary)
                                 Text(p.equipment.isEmpty ? "Bodyweight only" : "\(p.equipment.count) items")
@@ -303,7 +303,7 @@ struct OwnedWeightsEditor: View {
             .padding(.horizontal, 12)
             .frame(minHeight: 36)
             .foregroundStyle(on ? Color.white : Color.primary)
-            .background(on ? Color.accentColor : Color.cardRaised, in: Capsule())
+            .background(on ? Color.brand : Color.cardRaised, in: Capsule())
         }
         .buttonStyle(.plain)
     }

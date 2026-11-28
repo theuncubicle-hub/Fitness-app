@@ -168,7 +168,7 @@ struct ExerciseBrowser<Accessory: View>: View {
         .font(.subheadline.weight(.medium))
         .foregroundStyle(active ? Color.white : Color.primary)
         .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(active ? Color.accentColor : Color.card, in: Capsule())
+        .background(active ? Color.brand : Color.card, in: Capsule())
     }
 
     private func toggleFavorite(_ e: ExerciseInfo) {
@@ -227,7 +227,7 @@ struct ExercisePickerView: View {
                     .buttonStyle(.borderless)
                     Image(systemName: selected.contains(e.id) ? "checkmark.circle.fill" : "circle")
                         .font(.title2)
-                        .foregroundStyle(selected.contains(e.id) ? Color.accentColor : Color.secondary.opacity(0.5))
+                        .foregroundStyle(selected.contains(e.id) ? Color.brand : Color.secondary.opacity(0.5))
                 }
             }, tap: { e in
                 Haptics.tap()

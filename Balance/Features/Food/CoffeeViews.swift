@@ -113,7 +113,7 @@ struct ChainMenuView: View {
                                 Image(systemName: loggedFood == f.name ? "checkmark" : "plus")
                                     .font(.footnote.weight(.bold))
                                     .frame(width: 30, height: 30)
-                                    .background(Color.accentColor.opacity(0.12), in: Circle())
+                                    .background(Color.brand.opacity(0.12), in: Circle())
                             }
                             .buttonStyle(.borderless)
                             .accessibilityLabel("Log \(f.name)")

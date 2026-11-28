@@ -26,7 +26,7 @@ struct AssessmentFlow: View {
         NavigationStack {
             VStack(spacing: 0) {
                 ProgressView(value: Double(step), total: Double(Step.allCases.count - 1))
-                    .tint(Color.accentColor)
+                    .tint(Color.brand)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 8)
                 ScrollView {
@@ -382,12 +382,12 @@ struct GoalRow: View {
                 HStack(spacing: 14) {
                     Image(systemName: goal.symbol)
                         .font(.headline)
-                        .foregroundStyle(selected ? Color.white : Color.accentColor)
+                        .foregroundStyle(selected ? Color.white : Color.brand)
                         .frame(width: 40, height: 40)
-                        .background(selected ? Color.accentColor : Color.accentColor.opacity(0.12), in: Circle())
+                        .background(selected ? Color.brand : Color.brand.opacity(0.12), in: Circle())
                     VStack(alignment: .leading, spacing: 2) {
                         Text(goal.label).font(.headline).foregroundStyle(.primary)
-                        if isMain { Text("Main goal").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor) }
+                        if isMain { Text("Main goal").font(.caption.weight(.semibold)).foregroundStyle(Color.brand) }
                     }
                     Spacer(minLength: 0)
                 }
@@ -408,7 +408,7 @@ struct GoalRow: View {
         }
         .card(padding: 12)
         .overlay(RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous)
-            .strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2))
+            .strokeBorder(selected ? Color.brand : .clear, lineWidth: 2))
         .opacity(blocked ? 0.4 : 1)
     }
 }
@@ -424,16 +424,16 @@ struct ChoiceRow: View {
             HStack(spacing: 14) {
                 Image(systemName: symbol)
                     .font(.headline)
-                    .foregroundStyle(selected ? Color.white : Color.accentColor)
+                    .foregroundStyle(selected ? Color.white : Color.brand)
                     .frame(width: 40, height: 40)
-                    .background(selected ? Color.accentColor : Color.accentColor.opacity(0.12), in: Circle())
+                    .background(selected ? Color.brand : Color.brand.opacity(0.12), in: Circle())
                 Text(title).font(.headline).foregroundStyle(.primary)
                 Spacer()
-                if selected { Image(systemName: "checkmark").fontWeight(.bold).foregroundStyle(Color.accentColor) }
+                if selected { Image(systemName: "checkmark").fontWeight(.bold).foregroundStyle(Color.brand) }
             }
             .card(padding: 12)
             .overlay(RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous)
-                .strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2))
+                .strokeBorder(selected ? Color.brand : .clear, lineWidth: 2))
         }
         .buttonStyle(.plain)
     }
@@ -460,7 +460,7 @@ struct YesNoRow: View {
                 .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity, minHeight: 38)
                 .foregroundStyle(value == v ? Color.white : Color.primary)
-                .background(value == v ? Color.accentColor : Color.cardRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(value == v ? Color.brand : Color.cardRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -483,7 +483,7 @@ struct PickerCard<T: Hashable>: View {
                             .padding(.horizontal, 12)
                             .frame(minHeight: 36)
                             .foregroundStyle(selection == o ? Color.white : Color.primary)
-                            .background(selection == o ? Color.accentColor : Color.cardRaised, in: Capsule())
+                            .background(selection == o ? Color.brand : Color.cardRaised, in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
@@ -532,7 +532,7 @@ struct AvoidFoodsField: View {
                             .padding(.horizontal, 12)
                             .frame(minHeight: 34)
                             .foregroundStyle(Color.white)
-                            .background(Color.accentColor, in: Capsule())
+                            .background(Color.brand, in: Capsule())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Remove \(food)")
@@ -579,7 +579,7 @@ struct ChipGrid<T: Hashable>: View {
                     .padding(.horizontal, 12)
                     .frame(minHeight: 36)
                     .foregroundStyle(on ? Color.white : Color.primary)
-                    .background(on ? Color.accentColor : Color.card, in: Capsule())
+                    .background(on ? Color.brand : Color.card, in: Capsule())
                 }
                 .buttonStyle(.plain)
             }

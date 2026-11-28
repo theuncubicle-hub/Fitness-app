@@ -26,12 +26,18 @@ struct AddFoodView: View {
     @State private var showQuickAdd = false
     @State private var showCreate = false
     @State private var loggedCount = 0
+    @State private var toast: String?
+    /// Shown as the Food tab instead of a sheet: no Cancel button, and a note when something is logged.
+    var asTab = false
+    var profile: UserProfile? = nil
     private let database = FoodDatabase.shared
 
     enum Scope: String, CaseIterable { case recent = "Recent", frequent = "Frequent", mine = "My Foods" }
 
-    init(day: Date, meal: Meal) {
+    init(day: Date, meal: Meal, asTab: Bool = false, profile: UserProfile? = nil) {
         self.day = day
+        self.asTab = asTab
+        self.profile = profile
         _meal = State(initialValue: meal)
     }
 
@@ -101,12 +107,34 @@ struct AddFoodView: View {
             .onChange(of: database.isLoaded) { _, _ in
                 Task { await runSearch() }
             }
-            .navigationTitle("Add to \(meal.label)")
+            .navigationTitle(asTab ? "Food" : "Add to \(meal.label)")
             .navigationBarTitleDisplayMode(.inline)
+            .overlay(alignment: .bottom) {
+                if let toast {
+                    Label(toast, systemImage: "checkmark.circle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16).padding(.vertical, 12)
+                        .background(Color.brand, in: Capsule())
+                        .padding(.bottom, 24)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .onChange(of: loggedCount) { _, _ in
+                guard asTab else { return }
+                withAnimation(.snappy) { toast = "Logged to \(meal.label)" }
+                Task { try? await Task.sleep(for: .seconds(2)); withAnimation(.snappy) { toast = nil } }
+            }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(loggedCount > 0 ? "Done" : "Cancel") { dismiss() }
-                        .fontWeight(loggedCount > 0 ? .semibold : .regular)
+                if asTab {
+                    if let profile {
+                        ToolbarItem(placement: .topBarTrailing) { AskCoachButton(profile: profile) }
+                    }
+                } else {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(loggedCount > 0 ? "Done" : "Cancel") { dismiss() }
+                            .fontWeight(loggedCount > 0 ? .semibold : .regular)
+                    }
                 }
                 ToolbarItem(placement: .principal) {
                     Menu {
@@ -193,7 +221,7 @@ struct AddFoodView: View {
     private func actionTile(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 8) {
-                Image(systemName: symbol).font(.title3.weight(.semibold)).foregroundStyle(Color.accentColor)
+                Image(systemName: symbol).font(.title3.weight(.semibold)).foregroundStyle(Color.brand)
                 Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.primary)
             }
             .frame(maxWidth: .infinity, minHeight: 76)
@@ -248,7 +276,7 @@ struct AddFoodView: View {
             Task { await describe() }
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: "sparkles").font(.title3).foregroundStyle(Color.accentColor).frame(width: 30)
+                Image(systemName: "sparkles").font(.title3).foregroundStyle(Color.brand).frame(width: 30)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Describe it: \u{201C}\(query)\u{201D}").font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(2)
                     Text(FoodEstimateAI.isAvailable ? "Get an estimate from Apple Intelligence. You can adjust it before logging."
@@ -317,7 +345,7 @@ struct AddFoodView: View {
                 Image(systemName: "plus")
                     .font(.footnote.weight(.bold))
                     .frame(width: 30, height: 30)
-                    .background(Color.accentColor.opacity(0.12), in: Circle())
+                    .background(Color.brand.opacity(0.12), in: Circle())
             }
             .buttonStyle(.borderless)
             .accessibilityLabel("Quick log \(food.name)")

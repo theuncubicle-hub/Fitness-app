@@ -19,7 +19,7 @@ struct OnboardingView: View {
                         Image(systemName: "chevron.left").font(.headline).frame(width: 44, height: 44)
                     }
                     ProgressView(value: Double(step), total: Double(lastStep))
-                        .tint(Color.accentColor)
+                        .tint(Color.brand)
                     Color.clear.frame(width: 44, height: 44)
                 }
                 .padding(.horizontal, 8)
@@ -86,9 +86,9 @@ struct OnboardingView: View {
             Spacer()
             ZStack {
                 ProgressRing(progress: 0.82, lineWidth: 18)
-                Image(systemName: "fork.knife").font(.system(size: 30, weight: .semibold)).foregroundStyle(Color.accentColor)
+                Image(systemName: "fork.knife").font(.system(size: 30, weight: .semibold)).foregroundStyle(Color.brand)
                     .offset(x: -16, y: -6)
-                Image(systemName: "dumbbell.fill").font(.system(size: 26, weight: .semibold)).foregroundStyle(Color.accentColor)
+                Image(systemName: "dumbbell.fill").font(.system(size: 26, weight: .semibold)).foregroundStyle(Color.brand)
                     .offset(x: 18, y: 16)
             }
             .frame(width: 140, height: 140)
@@ -154,16 +154,16 @@ struct OnboardingView: View {
                             HStack(spacing: 14) {
                                 Image(systemName: option.symbol)
                                     .font(.headline)
-                                    .foregroundStyle(dir == option ? Color.white : Color.accentColor)
+                                    .foregroundStyle(dir == option ? Color.white : Color.brand)
                                     .frame(width: 40, height: 40)
-                                    .background(dir == option ? Color.accentColor : Color.accentColor.opacity(0.12), in: Circle())
+                                    .background(dir == option ? Color.brand : Color.brand.opacity(0.12), in: Circle())
                                 Text(option.label).font(.headline).foregroundStyle(.primary)
                                 Spacer()
-                                if dir == option { Image(systemName: "checkmark").foregroundStyle(Color.accentColor).fontWeight(.bold) }
+                                if dir == option { Image(systemName: "checkmark").foregroundStyle(Color.brand).fontWeight(.bold) }
                             }
                             .card(padding: 14)
                             .overlay(RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous)
-                                .strokeBorder(dir == option ? Color.accentColor : .clear, lineWidth: 2))
+                                .strokeBorder(dir == option ? Color.brand : .clear, lineWidth: 2))
                         }
                         .buttonStyle(.plain)
                     }
@@ -206,12 +206,12 @@ struct OnboardingView: View {
                                 }
                                 Spacer()
                                 if profile.activity == level {
-                                    Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(Color.accentColor)
+                                    Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(Color.brand)
                                 }
                             }
                             .card(padding: 14)
                             .overlay(RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous)
-                                .strokeBorder(profile.activity == level ? Color.accentColor : .clear, lineWidth: 2))
+                                .strokeBorder(profile.activity == level ? Color.brand : .clear, lineWidth: 2))
                         }
                         .buttonStyle(.plain)
                     }

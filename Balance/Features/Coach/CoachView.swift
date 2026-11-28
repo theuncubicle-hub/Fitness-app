@@ -4,6 +4,8 @@ import SwiftUI
 /// The Coach tab: plan, insights, meal ideas, health guidance and chat.
 struct CoachView: View {
     @Bindable var profile: UserProfile
+    var inSheet = false
+    @Environment(\.dismiss) private var dismissCoach
     @Environment(\.modelContext) private var context
     @Query(sort: \Workout.startedAt, order: .reverse) private var workouts: [Workout]
     @Query(sort: \WeightEntry.date, order: .reverse) private var weights: [WeightEntry]
@@ -13,8 +15,9 @@ struct CoachView: View {
     @State private var planDay: PlanDay?
     @State private var meal: MealIdea?
 
-    init(profile: UserProfile) {
+    init(profile: UserProfile, inSheet: Bool = false) {
         self.profile = profile
+        self.inSheet = inSheet
         let start = Date().startOfDay
         let end = start.adding(days: 1)
         _todayFood = Query(filter: #Predicate<FoodEntry> { $0.day >= start && $0.day < end })
@@ -47,6 +50,11 @@ struct CoachView: View {
             }
             .screenBackground()
             .navigationTitle("Coach")
+            .toolbar {
+                if inSheet {
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismissCoach() }.fontWeight(.semibold) }
+                }
+            }
             .fullScreenCover(isPresented: $showAssessment) { AssessmentFlow(profile: profile) }
             .sheet(item: $chatTopic) { topic in
                 CoachChatView(profile: profile, focus: topic.exercise, starter: topic.question)
@@ -58,7 +66,7 @@ struct CoachView: View {
 
     private var assessmentPrompt: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Image(systemName: "sparkles").font(.title).foregroundStyle(Color.accentColor)
+            Image(systemName: "sparkles").font(.title).foregroundStyle(Color.brand)
             Text("Let's build your plan").font(.title2.weight(.bold))
             Text("Answer a few questions about your experience, equipment, schedule and health. Balance will build a workout plan with starting weights, show you how to do every exercise, and tailor your nutrition. About 5 minutes.")
                 .font(.subheadline).foregroundStyle(.secondary)
@@ -86,8 +94,8 @@ struct CoachView: View {
         let insights = Coach.insights(plan: plan, workouts: Array(workouts.prefix(30)), todayProtein: protein, proteinTarget: targets.proteinG)
         ForEach(insights) { i in
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: i.symbol).foregroundStyle(Color.accentColor)
-                    .frame(width: 34, height: 34).background(Color.accentColor.opacity(0.12), in: Circle())
+                Image(systemName: i.symbol).foregroundStyle(Color.brand)
+                    .frame(width: 34, height: 34).background(Color.brand.opacity(0.12), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(i.title).font(.subheadline.weight(.semibold))
                     Text(i.body).font(.subheadline).foregroundStyle(.secondary)
@@ -164,7 +172,7 @@ struct CoachView: View {
                 Label(card.title, systemImage: card.symbol).font(.headline)
                 ForEach(card.points, id: \.self) { p in
                     HStack(alignment: .top, spacing: 8) {
-                        Circle().fill(Color.accentColor).frame(width: 5, height: 5).padding(.top, 7)
+                        Circle().fill(Color.brand).frame(width: 5, height: 5).padding(.top, 7)
                         Text(p).font(.subheadline)
                     }
                 }
@@ -260,7 +268,7 @@ struct CoachChatView: View {
             } label: {
                 Image(systemName: "arrow.up").font(.headline).foregroundStyle(.white)
                     .frame(width: 40, height: 40)
-                    .background(draft.trimmingCharacters(in: .whitespaces).isEmpty ? Color.secondary.opacity(0.4) : Color.accentColor, in: Circle())
+                    .background(draft.trimmingCharacters(in: .whitespaces).isEmpty ? Color.secondary.opacity(0.4) : Color.brand, in: Circle())
             }
             .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || chat.isThinking)
         }
@@ -276,7 +284,7 @@ struct CoachChatView: View {
                 .textSelection(.enabled)
                 .padding(.horizontal, 14).padding(.vertical, 10)
                 .foregroundStyle(m.fromUser ? Color.white : Color.primary)
-                .background(m.fromUser ? Color.accentColor : Color.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(m.fromUser ? Color.brand : Color.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             if !m.fromUser { Spacer(minLength: 40) }
         }
     }

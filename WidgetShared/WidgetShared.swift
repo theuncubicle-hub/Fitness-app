@@ -99,7 +99,23 @@ enum BrandColor {
             return UIColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
         })
     }
-    static let accent = dynamic((0.95, 0.33, 0.18), (1.0, 0.42, 0.28))
+    /// The main color she picked in the app (deep teal by default).
+    static var accent: Color {
+        let pair: (UInt32, UInt32)
+        switch AppGroup.defaults.string(forKey: "accentChoice") ?? "teal" {
+        case "ocean": pair = (0x2563EB, 0x5B8DF6)
+        case "sage": pair = (0x3F7A57, 0x6FB08A)
+        case "plum": pair = (0x7B4FA8, 0xA886D6)
+        case "rose": pair = (0xC2416B, 0xE77A9C)
+        case "slate": pair = (0x44566B, 0x8EA2B8)
+        case "sunset": pair = (0xE8552F, 0xFF6B47)
+        default: pair = (0x0E7C7B, 0x3FB5B2)
+        }
+        func rgb(_ h: UInt32) -> (Double, Double, Double) {
+            (Double((h >> 16) & 0xFF) / 255, Double((h >> 8) & 0xFF) / 255, Double(h & 0xFF) / 255)
+        }
+        return dynamic(rgb(pair.0), rgb(pair.1))
+    }
     static let protein = dynamic((0.25, 0.45, 0.94), (0.42, 0.58, 1.0))
     static let carbs = dynamic((0.91, 0.60, 0.07), (0.96, 0.70, 0.24))
     static let fat = dynamic((0.56, 0.39, 0.90), (0.66, 0.53, 0.96))
@@ -114,6 +130,7 @@ enum BrandColor {
         case "steady": return Color(red: 0.70, green: 0.40, blue: 0.05)
         case "warmup", "cooldown": return Color(red: 0.20, green: 0.27, blue: 0.45)
         case "mindful": return Color(red: 0.33, green: 0.25, blue: 0.55)
+        case "active": return Color(red: 0.04, green: 0.38, blue: 0.40)
         case "rest": return Color(red: 0.06, green: 0.43, blue: 0.34)
         default: return Color(red: 0.12, green: 0.12, blue: 0.14)
         }

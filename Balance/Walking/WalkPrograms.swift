@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Kinds of segments in a guided walk. Each has its own color, sound and coaching.
 enum WalkPhase: String, Codable, CaseIterable {
-    case warmup, brisk, easy, steady, move, cooldown, mindful, free
+    case warmup, brisk, easy, steady, move, cooldown, mindful, free, active
 
     var label: String {
         switch self {
@@ -16,6 +16,7 @@ enum WalkPhase: String, Codable, CaseIterable {
         case .cooldown: return "Cool down"
         case .mindful: return "Mindful"
         case .free: return "Walk"
+        case .active: return "Active"
         }
     }
 
@@ -28,6 +29,7 @@ enum WalkPhase: String, Codable, CaseIterable {
         case .warmup, .cooldown: return Color(red: 0.20, green: 0.27, blue: 0.45)
         case .mindful: return Color(red: 0.33, green: 0.25, blue: 0.55)
         case .free: return Color(red: 0.10, green: 0.35, blue: 0.55)
+        case .active: return Color(red: 0.04, green: 0.38, blue: 0.40)
         }
     }
 
@@ -40,6 +42,7 @@ enum WalkPhase: String, Codable, CaseIterable {
         case .easy, .free: return 3.0
         case .warmup, .cooldown: return 2.8
         case .mindful: return 2.5
+        case .active: return 6.0
         }
     }
 }
@@ -317,6 +320,16 @@ enum WalkPrograms {
         ]
         return WalkProgram(id: "mindful", name: "Mindful walk", tagline: "Slow, Tai Chi–inspired walking with breathing cues.",
                            symbol: "leaf", segments: segs, usesMetronome: false, calm: true)
+    }
+
+    /// Any cardio activity or sport: optional time goal, recorded as that activity type.
+    static func activity(name: String, symbol: String, type: HKWorkoutActivityType, indoor: Bool,
+                         tracksSteps: Bool, met: Double, minutes: Int?) -> WalkProgram {
+        let seconds = (minutes ?? 240) * 60
+        let seg = WalkSegment(phase: .active, title: name, seconds: seconds, cadence: 0, cue: "", symbol: symbol, met: met)
+        return WalkProgram(id: "activity-\(name.lowercased().replacingOccurrences(of: " ", with: "-"))", name: name,
+                           tagline: "", symbol: symbol, segments: [seg], usesMetronome: false, isOpenEnded: minutes == nil,
+                           activity: type, tracksSteps: tracksSteps, indoor: indoor)
     }
 
     static func free() -> WalkProgram {

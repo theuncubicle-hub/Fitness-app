@@ -36,7 +36,7 @@ struct MealIdeaView: View {
                     Text("Steps").font(.headline)
                     ForEach(Array(meal.steps.enumerated()), id: \.offset) { i, s in
                         HStack(alignment: .top, spacing: 8) {
-                            Text("\(i + 1).").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentColor)
+                            Text("\(i + 1).").font(.subheadline.weight(.semibold)).foregroundStyle(Color.brand)
                             Text(s).font(.subheadline)
                         }
                     }

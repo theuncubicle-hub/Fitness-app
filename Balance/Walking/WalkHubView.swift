@@ -217,7 +217,7 @@ struct BadgeView: View {
     var body: some View {
         ZStack {
             Circle()
-                .fill(earned ? AnyShapeStyle(LinearGradient(colors: [Color.orange, Color.accentColor], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .fill(earned ? AnyShapeStyle(LinearGradient(colors: [Color.orange, Color.brand], startPoint: .topLeading, endPoint: .bottomTrailing))
                              : AnyShapeStyle(Color.cardRaised))
             Circle().strokeBorder(earned ? Color.yellow.opacity(0.8) : Color.secondary.opacity(0.25), lineWidth: 3)
             Image(systemName: badge.symbol)

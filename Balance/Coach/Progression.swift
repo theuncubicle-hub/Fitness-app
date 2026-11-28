@@ -15,7 +15,7 @@ enum Coach {
     }
 
     static func plan(in context: ModelContext) -> TrainingPlan? {
-        DocStore.load(TrainingPlan.self, key: TrainingPlan.storeKey, in: context)
+        DocStore.load(TrainingPlan.self, key: TrainingPlan.storeKey, in: context)?.friendly()
     }
 
     static func save(_ plan: TrainingPlan, in context: ModelContext) {
@@ -155,7 +155,10 @@ enum Coach {
         }
 
         plan.completedWorkouts += 1
-        plan.nextDayIndex = (dayIndex + 1) % max(1, plan.days.count)
+        // An extra (repeated) workout doesn't change what's next in the plan.
+        if dayIndex == plan.nextDayIndex % max(1, plan.days.count) {
+            plan.nextDayIndex = (dayIndex + 1) % max(1, plan.days.count)
+        }
         if plan.level == .completeBeginner && plan.completedWorkouts == 12 {
             notes.append(CoachNote(title: "Ready for the next level?", body: "You've finished 12 planned workouts. You're probably ready to move up to the Novice plan, which adds a little more volume. Retake the assessment from the Me tab or ask the coach.", kind: "level"))
         } else if plan.level == .novice && plan.completedWorkouts == 36 {

@@ -44,7 +44,10 @@ final class WalkSessionModel {
     @ObservationIgnored private var stepsBeforeWalk = 0
     @ObservationIgnored private var stepGoal = 0
     @ObservationIgnored private var lastActivityUpdate = Date.distantPast
-    @ObservationIgnored private var started = false
+    /// False on the Ready screen; true once she taps Start.
+    private(set) var started = false
+    /// Start and end the matching workout on her Apple Watch.
+    var useWatch = true
 
     init(program: WalkProgram, metric: Bool, bodyWeightKg: Double, firstName: String, stepsToday: Int, stepGoal: Int) {
         self.program = program
@@ -98,7 +101,7 @@ final class WalkSessionModel {
                 Task { @MainActor in self?.receive(steps: s, distance: d, cadence: c) }
             }
         }
-        HealthManager.shared.startWatchWorkout(activity: program.activity, indoor: program.indoor)
+        if useWatch { HealthManager.shared.startWatchWorkout(activity: program.activity, indoor: program.indoor) }
         LiveActivities.start(name: program.name, kind: "walk", state: activityState())
         say(WalkCoach.start(program, name: firstName))
         enterSegment(announce: false)
@@ -131,7 +134,9 @@ final class WalkSessionModel {
         pedometer.stopUpdates()
         audio.setBeat(0)
         audio.play(.finish)
-        audio.say(WalkCoach.finish(steps: steps, minutes: Int(elapsed / 60)))
+        audio.say(program.tracksSteps && program.activity == .walking
+                  ? WalkCoach.finish(steps: steps, minutes: Int(elapsed / 60))
+                  : "Nice work. \(Int(elapsed / 60)) minutes done.")
         UIApplication.shared.isIdleTimerDisabled = false
         LiveActivities.end()
         Haptics.success()
@@ -146,7 +151,7 @@ final class WalkSessionModel {
         newBadges = Walking.awardBadges(&data)
         Walking.save(data, context)
         WidgetSync.update(context)
-        if WatchLink.shared.isConnected {
+        if useWatch && WatchLink.shared.isConnected {
             WatchLink.shared.endWatchWorkout()
         } else {
             HealthManager.shared.saveWalk(start: startDate, end: Date(), distanceM: distanceM, kcal: kcal,
@@ -163,7 +168,7 @@ final class WalkSessionModel {
         audio.stop()
         UIApplication.shared.isIdleTimerDisabled = false
         LiveActivities.end()
-        if WatchLink.shared.isConnected { WatchLink.shared.endWatchWorkout() }
+        if started && useWatch && WatchLink.shared.isConnected { WatchLink.shared.endWatchWorkout() }
     }
 
     // MARK: Engine
@@ -302,7 +307,6 @@ struct WalkSessionView: View {
         }
         .foregroundStyle(.white)
         .statusBarHidden(false)
-        .onAppear { model.start() }
         .onChange(of: model.finishedNaturally) { _, done in if done { end() } }
         .confirmationDialog("End this walk?", isPresented: $confirmEnd, titleVisibility: .visible) {
             Button("End and save") { end() }
@@ -319,9 +323,10 @@ struct WalkSessionView: View {
     private var session: some View {
         VStack(spacing: 14) {
             HStack {
-                Button { confirmEnd = true } label: {
+                Button { if model.started { confirmEnd = true } else { model.cancel(); dismiss() } } label: {
                     Image(systemName: "xmark").font(.headline).frame(width: 40, height: 40).background(.white.opacity(0.18), in: Circle())
                 }
+                .accessibilityLabel(model.started ? "End" : "Close")
                 Spacer()
                 VStack(spacing: 0) {
                     Text(model.program.name).font(.subheadline.weight(.semibold))
@@ -338,7 +343,7 @@ struct WalkSessionView: View {
             }
             .padding(.horizontal, 16)
 
-            Text(model.paused ? "PAUSED" : model.segment.phase.label.uppercased())
+            Text(!model.started ? "READY" : model.paused ? "PAUSED" : model.segment.phase.label.uppercased())
                 .font(.subheadline.weight(.bold)).tracking(1.5)
                 .contentTransition(.opacity)
 
@@ -481,7 +486,42 @@ struct WalkSessionView: View {
             .background(.white.opacity(0.18), in: Capsule())
     }
 
-    private var controls: some View {
+    @ViewBuilder private var controls: some View {
+        if !model.started {
+            readyControls
+        } else {
+            runningControls
+        }
+    }
+
+    /// Nothing runs until she taps Start.
+    private var readyControls: some View {
+        VStack(spacing: 14) {
+            if HealthManager.shared.isEnabled {
+                Toggle(isOn: Binding(get: { model.useWatch }, set: { model.useWatch = $0 })) {
+                    Label("Record on Apple Watch", systemImage: "applewatch").font(.subheadline.weight(.semibold))
+                }
+                .tint(.white.opacity(0.5))
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            Button {
+                Haptics.success()
+                model.start()
+            } label: {
+                Label("Start", systemImage: "play.fill")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(model.segment.phase.color)
+                    .frame(maxWidth: .infinity, minHeight: 64)
+                    .background(.white, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+    }
+
+    private var runningControls: some View {
         HStack(spacing: 34) {
             if !model.program.isOpenEnded {
                 Button { model.skip() } label: { Image(systemName: "forward.end.fill").font(.title2) }
