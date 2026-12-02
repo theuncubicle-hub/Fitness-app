@@ -16,7 +16,7 @@ enum FoodLog {
         entry.apply(food, multiplier: multiplier, amountLabel: amountLabel)
         context.insert(entry)
         HealthManager.shared.save(food: entry)
-        Task { @MainActor in WidgetSync.update(context) }
+        Task { @MainActor in WidgetSync.update(context); Reminders.scheduleSoon() }
         return entry
     }
 

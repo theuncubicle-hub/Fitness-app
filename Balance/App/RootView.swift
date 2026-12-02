@@ -203,6 +203,11 @@ struct MainTabs: View {
                     switch action {
                     case .workout: tab = .workout
                     case .logMeal: showLogFood = true
+                    case .logWater:
+                        context.insert(WaterEntry(oz: 8))
+                        try? context.save()
+                        Haptics.success()
+                        Reminders.scheduleSoon()
                     case .today, .askName: tab = .today
                     }
                 }, close: { withAnimation(.snappy) { greeting = nil } })
@@ -213,7 +218,7 @@ struct MainTabs: View {
         .onOpenURL { url in if let route = AppRoute(url: url) { open(route) } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, let route = WidgetSync.takePendingRoute() { open(route); return }
-            if phase == .active { showGreetingIfDue() }
+            if phase == .active { showGreetingIfDue(); Reminders.scheduleSoon() }
         }
         .onAppear {
             if profile.assessment == nil && !assessmentPrompted {
@@ -224,6 +229,7 @@ struct MainTabs: View {
             }
             Coach.repairPlan(profile: profile, context: context)
             showGreetingIfDue()
+            if profile.assessment != nil { Task { await Reminders.requestPermissionIfNeeded(); await Reminders.schedule() } }
         }
         .onChange(of: showAssessment) { _, showing in
             if !showing && !CoachSettings.shared.hasChosen {

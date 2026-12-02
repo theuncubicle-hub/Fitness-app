@@ -59,6 +59,7 @@ struct DayDiary: View {
     @State private var addingMeal: Meal?
     @State private var editing: FoodEntry?
     @State private var showWeight = false
+    @State private var showDrinks = false
     @State private var activeCalories: Double = 0
     @State private var steps: Double = 0
 
@@ -123,6 +124,10 @@ struct DayDiary: View {
                     ActivityRow(steps: steps, activeCalories: activeCalories)
                 }
 
+                if Calendar.current.isDateInToday(day) {
+                    WaterCard(metric: profile.usesMetric, weightKg: weights.first?.kg ?? profile.startWeightKg)
+                }
+
                 MealsCard(entries: entries, detailed: detailed,
                           add: { addingMeal = $0 },
                           edit: { editing = $0 },
@@ -152,6 +157,7 @@ struct DayDiary: View {
         .overlay(alignment: .bottomTrailing) {
             Menu {
                 Button("Log food", systemImage: "fork.knife") { addingMeal = Meal.now }
+                Button("Log a drink", systemImage: "cup.and.saucer") { showDrinks = true }
                 Button("Log a weigh-in", systemImage: "scalemass") { showWeight = true }
                 Button("Start a workout or walk", systemImage: "figure.run") { openTab(.workout) }
             } label: {
@@ -167,6 +173,9 @@ struct DayDiary: View {
         }
         .sheet(item: $addingMeal) { meal in
             AddFoodView(day: day, meal: meal)
+        }
+        .sheet(isPresented: $showDrinks) {
+            DrinksHubView(meal: Meal.now, day: day, metric: profile.usesMetric)
         }
         .sheet(item: $editing) { entry in
             NavigationStack { EditEntryView(entry: entry) }

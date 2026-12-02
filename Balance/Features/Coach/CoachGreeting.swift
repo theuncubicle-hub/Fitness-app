@@ -6,7 +6,7 @@ import FoundationModels
 
 /// What the coach greets her with when she opens the app, picked from what she most needs right now.
 struct CoachGreeting: Identifiable, Equatable {
-    enum Action: Equatable { case askName, workout, logMeal(Meal), today }
+    enum Action: Equatable { case askName, workout, logMeal(Meal), logWater, today }
     let id = UUID()
     var eyebrow: String
     var headline: String
@@ -64,7 +64,20 @@ struct CoachGreeting: Identifiable, Equatable {
                                  primary: "Log \(meal.label.lowercased())", secondary: "Not now", action: .logMeal(meal))
         }
 
-        // 2) A planned workout is up and she hasn't trained today.
+        // 2) Afternoon and well behind on water.
+        let water = ((try? context.fetch(FetchDescriptor<WaterEntry>(predicate: #Predicate { $0.date >= today }))) ?? []).reduce(0) { $0 + $1.oz }
+        let weightKg = (try? context.fetch(FetchDescriptor<WeightEntry>(sortBy: [SortDescriptor(\.date, order: .reverse)])).first?.kg) ?? profile.startWeightKg
+        let goal = WaterGoal.oz(weightKg: weightKg)
+        if hour >= 12, water < goal * Double(hour - 8) / 12 * 0.6 {
+            let cups = Int((goal / 8).rounded())
+            let had = Int(water / 8)
+            let detail = await write(persona: persona, name: name, facts: "They've had \(had) of \(cups) cups of water today and it's \(hour > 17 ? "evening" : "afternoon").",
+                                     goal: "get them to drink a glass of water now", fallback: "Grab a glass now and I'll log it for you.")
+            return CoachGreeting(eyebrow: "Quick check-in", headline: "You're at \(had) of \(cups) cups of water.", detail: detail,
+                                 primary: "+ Log 1 cup", secondary: "Not now", action: .logWater)
+        }
+
+        // 3) A planned workout is up and she hasn't trained today.
         if !doneToday, let day = plan?.nextDay {
             let fallback = "About \(day.items.count * 4 + 8) minutes. Let's get it done."
             let detail = await write(persona: persona, name: name,

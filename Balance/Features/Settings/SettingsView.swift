@@ -89,6 +89,9 @@ struct SettingsView: View {
                 }
 
                 Section("App") {
+                    NavigationLink { ReminderSettingsView() } label: {
+                        menuLabel("Reminders", value: "", symbol: "bell.badge")
+                    }
                     NavigationLink { ThemeSettingsView() } label: {
                         menuLabel("Theme and colors", value: theme.mode == .automatic ? "Seasonal" : appearance.accent.label, symbol: "paintpalette")
                     }

@@ -292,7 +292,12 @@ struct DrinkBuilderView: View {
     private func log() {
         var draft = CoffeeMenu.draft(order)
         if !saveFavorite { draft.source = .quick }
-        FoodLog.log(draft, multiplier: 1, amountLabel: draft.baseLabel, meal: meal, day: day, in: context)
+        let entry = FoodLog.log(draft, multiplier: 1, amountLabel: draft.baseLabel, meal: meal, day: day, in: context)
+        entry.drinkKind = DrinkKind.coffee.rawValue
+        if let chain, let recipe {
+            let oz = chain.sizes.first { $0.name == order.size }?.oz(iced: order.iced) ?? 16
+            entry.caffeineMg = DrinkCatalog.coffeeCaffeine(base: recipe.base, oz: oz, shots: order.shots).rounded()
+        }
         Haptics.success()
         onLogged()
         dismiss()
@@ -406,7 +411,9 @@ struct HomeCoffeeView: View {
         let draft = FoodDraft(key: key, name: name.isEmpty ? "My coffee" : name, source: .custom, baseLabel: label, baseGrams: nil,
                               kcal: n.kcal.rounded(), protein: n.protein.rounded(toPlaces: 1), carbs: n.carbs.rounded(toPlaces: 1),
                               fat: n.fat.rounded(toPlaces: 1), sugar: n.sugar.rounded(toPlaces: 1), sodiumMg: n.sodium.rounded())
-        FoodLog.log(draft, multiplier: 1, amountLabel: label, meal: meal, day: day, in: context)
+        let entry = FoodLog.log(draft, multiplier: 1, amountLabel: label, meal: meal, day: day, in: context)
+        entry.drinkKind = DrinkKind.coffee.rawValue
+        entry.caffeineMg = (cupOz * 12).rounded()
         Haptics.success()
         onLogged()
         dismiss()

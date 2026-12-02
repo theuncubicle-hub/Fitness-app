@@ -178,6 +178,11 @@ final class FoodEntry {
     var fiber: Double = 0
     var sugar: Double = 0
     var sodiumMg: Double = 0
+    /// Set for drinks: coffee, soda, energy, alcohol, tea, juice, milk. Empty for food.
+    var drinkKind: String = ""
+    var caffeineMg: Double = 0
+    /// US standard drinks (14 g of alcohol each).
+    var standardDrinks: Double = 0
 
     init(day: Date, meal: Meal) {
         self.day = Calendar.current.startOfDay(for: day)
@@ -403,7 +408,7 @@ enum AppSchema {
         UserProfile.self, FoodItem.self, FoodEntry.self, WeightEntry.self,
         Routine.self, RoutineExercise.self, Workout.self, WorkoutExercise.self, WorkoutSet.self,
         CustomExercise.self, EquipmentProfile.self, StoredDoc.self,
-        CoachMemory.self, BodyMeasurement.self, ChatEntry.self,
+        CoachMemory.self, BodyMeasurement.self, ChatEntry.self, WaterEntry.self,
     ]
 }
 
@@ -415,6 +420,19 @@ final class CoachMemory {
     var createdAt: Date = Date()
 
     init(text: String) { self.text = text }
+}
+
+/// Water she drank. Stored in fluid ounces.
+@Model
+final class WaterEntry {
+    var id: UUID = UUID()
+    var date: Date = Date()
+    var oz: Double = 0
+
+    init(oz: Double, date: Date = Date()) {
+        self.oz = oz
+        self.date = date
+    }
 }
 
 /// One saved message in the coach conversation, kept on this iPhone until she clears it.

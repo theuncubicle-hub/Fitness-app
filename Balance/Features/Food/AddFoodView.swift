@@ -14,6 +14,7 @@ struct AddFoodView: View {
     @State private var basicResults: [FoodDraft] = []
     @State private var coffeeResults: [CoffeeMenu.Hit] = []
     @State private var showCoffee = false
+    @State private var showDrinks = false
     @State private var showHomeCoffee = false
     @State private var building: DrinkOrder?
     @State private var estimating = false
@@ -174,6 +175,9 @@ struct AddFoodView: View {
                 QuickAddView(meal: meal, day: day) { loggedCount += 1 }
                     .presentationDetents([.medium, .large])
             }
+            .sheet(isPresented: $showDrinks) {
+                DrinksHubView(meal: meal, day: day) { loggedCount += 1 }
+            }
             .sheet(isPresented: $showCoffee) {
                 CoffeeShopsView(meal: meal, day: day) { loggedCount += 1 }
             }
@@ -211,7 +215,7 @@ struct AddFoodView: View {
                 actionTile("Homemade", symbol: "frying.pan") { homemadeText = ""; showHomemade = true }
             }
             HStack(spacing: 10) {
-                actionTile("Coffee", symbol: "cup.and.saucer") { showCoffee = true }
+                actionTile("Drinks", symbol: "cup.and.saucer") { showDrinks = true }
                 actionTile("Quick add", symbol: "bolt") { showQuickAdd = true }
                 actionTile("Create", symbol: "square.and.pencil") { showCreate = true }
             }
