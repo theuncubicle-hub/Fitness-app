@@ -131,7 +131,7 @@ enum Reminders {
             let hour = recent.isEmpty ? 17 : recent.reduce(0, +) / recent.count
             let text = await write(coach: coach, name: name, goal: "remind them their workout is up",
                                    facts: "Next workout: \(day.name), \(day.focus), \(day.items.count) exercises. Workouts finished in total: \(doneWorkouts.count).",
-                                   fallback: "\(day.name) (\(day.focus.lowercased())) is up. About \(day.items.count * 4 + 8) minutes. Let's get it done.")
+                                   fallback: "\(day.name) (\(day.focus.lowercased())) is up. About \(day.items.count * 4 + 8) minutes. Let's get it done.") ?? ""
             if !trainedToday { plans.append(Planned(id: "\(prefix)workout-0", kind: .workout, date: at(today, hour, 30), title: "Time to train", body: text)) }
             plans.append(Planned(id: "\(prefix)workout-1", kind: .workout, date: at(tomorrow, hour, 30), title: "Time to train", body: text))
         }
