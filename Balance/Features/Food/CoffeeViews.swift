@@ -156,70 +156,12 @@ struct DrinkBuilderView: View {
         NavigationStack {
             Form {
                 if let chain, let recipe {
-                    Section {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(CoffeeMenu.title(order)).font(.title3.weight(.bold))
-                            Text(chain.name).foregroundStyle(.secondary)
-                            HStack(spacing: 18) {
-                                StatValue(value: nutrition.kcal.whole, caption: "Cal")
-                                StatValue(value: "\(nutrition.protein.whole) g", caption: "Protein")
-                                StatValue(value: "\(nutrition.carbs.whole) g", caption: "Carbs")
-                                StatValue(value: "\(nutrition.fat.whole) g", caption: "Fat")
-                                StatValue(value: "\(nutrition.sugar.whole) g", caption: "Sugar")
-                            }
-                            .padding(.top, 4)
-                            Text("Estimated from the standard recipe.").font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    Section("Size") {
-                        if recipe.hot && recipe.iced {
-                            Picker("Temperature", selection: Binding(get: { order.iced }, set: { setIced($0, chain: chain, recipe: recipe) })) {
-                                Text("Hot").tag(false)
-                                Text("Iced").tag(true)
-                            }
-                            .pickerStyle(.segmented)
-                        }
-                        let sizes = CoffeeMenu.sizes(for: recipe, chain: chain, iced: order.iced)
-                        Picker("Size", selection: Binding(get: { order.size }, set: { setSize($0, chain: chain, recipe: recipe) })) {
-                            ForEach(sizes) { s in
-                                Text("\(s.name) (\((s.oz(iced: order.iced) ?? 0).clean) oz)").tag(s.name)
-                            }
-                        }
-                    }
-                    Section("Milk") {
-                        Picker("Milk", selection: $order.milk) {
-                            ForEach(Milk.allCases) { Text($0.label).tag($0) }
-                        }
-                        if !CoffeeMenu.usesMilk(recipe.base) {
-                            Stepper("Splash: \(order.extraMilkOz.clean) oz", value: $order.extraMilkOz, in: 0...8, step: 0.5)
-                        }
-                    }
-                    Section("Flavors") {
-                        ForEach(flavorList) { f in
-                            Stepper("\(f.label): \(order.pumps[f] ?? 0) pump\((order.pumps[f] ?? 0) == 1 ? "" : "s")",
-                                    value: Binding(get: { order.pumps[f] ?? 0 },
-                                                   set: { order.pumps[f] = $0 == 0 ? nil : $0 }), in: 0...12)
-                        }
-                        Menu {
-                            ForEach(Flavor.allCases.filter { order.pumps[$0] == nil }) { f in
-                                Button(f.label) { order.pumps[f] = 1 }
-                            }
-                        } label: { Label("Add a flavor", systemImage: "plus") }
-                        Stepper("Sugar or sweetener packets: \(order.sweetenerPackets)", value: $order.sweetenerPackets, in: 0...8)
-                    }
-                    Section("Espresso and toppings") {
-                        if recipe.base != .refresher && recipe.base != .energy && recipe.base != .tea {
-                            Stepper("Espresso shots: \(order.shots)", value: $order.shots, in: 0...8)
-                        }
-                        Toggle("Whipped cream", isOn: $order.whip)
-                        Toggle("Caramel drizzle", isOn: $order.drizzle)
-                        Toggle("Sweet cream or cold foam", isOn: $order.sweetCream)
-                    }
-                    Section {
-                        Toggle("Save to My foods", isOn: $saveFavorite)
-                    } footer: {
-                        Text("Saved drinks come back in one tap from Recent and My foods.")
-                    }
+                    headerSection(chain, recipe)
+                    sizeSection(chain, recipe)
+                    milkSection(recipe)
+                    flavorSection
+                    extrasSection(recipe)
+                    saveSection
                 }
             }
             .scrollContentBackground(.hidden)
@@ -232,6 +174,90 @@ struct DrinkBuilderView: View {
                     Button("Log") { log() }.fontWeight(.semibold)
                 }
             }
+        }
+    }
+
+    // MARK: Sections (split up so the compiler can check them quickly)
+
+    @ViewBuilder private func headerSection(_ chain: CoffeeChain, _ recipe: DrinkRecipe) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(CoffeeMenu.title(order)).font(.title3.weight(.bold))
+                Text(chain.name).foregroundStyle(.secondary)
+                HStack(spacing: 18) {
+                    StatValue(value: nutrition.kcal.whole, caption: "Cal")
+                    StatValue(value: "\(nutrition.protein.whole) g", caption: "Protein")
+                    StatValue(value: "\(nutrition.carbs.whole) g", caption: "Carbs")
+                    StatValue(value: "\(nutrition.fat.whole) g", caption: "Fat")
+                    StatValue(value: "\(nutrition.sugar.whole) g", caption: "Sugar")
+                }
+                .padding(.top, 4)
+                Text("Estimated from the standard recipe.").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder private func sizeSection(_ chain: CoffeeChain, _ recipe: DrinkRecipe) -> some View {
+        Section("Size") {
+            if recipe.hot && recipe.iced {
+                Picker("Temperature", selection: Binding(get: { order.iced }, set: { setIced($0, chain: chain, recipe: recipe) })) {
+                    Text("Hot").tag(false)
+                    Text("Iced").tag(true)
+                }
+                .pickerStyle(.segmented)
+            }
+            let sizes = CoffeeMenu.sizes(for: recipe, chain: chain, iced: order.iced)
+            Picker("Size", selection: Binding(get: { order.size }, set: { setSize($0, chain: chain, recipe: recipe) })) {
+                ForEach(sizes) { s in
+                    Text("\(s.name) (\((s.oz(iced: order.iced) ?? 0).clean) oz)").tag(s.name)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func milkSection(_ recipe: DrinkRecipe) -> some View {
+        Section("Milk") {
+            Picker("Milk", selection: $order.milk) {
+                ForEach(Milk.allCases) { Text($0.label).tag($0) }
+            }
+            if !CoffeeMenu.usesMilk(recipe.base) {
+                Stepper("Splash: \(order.extraMilkOz.clean) oz", value: $order.extraMilkOz, in: 0...8, step: 0.5)
+            }
+        }
+    }
+
+    @ViewBuilder private var flavorSection: some View {
+        Section("Flavors") {
+            ForEach(flavorList) { f in
+                Stepper("\(f.label): \(order.pumps[f] ?? 0) pump\((order.pumps[f] ?? 0) == 1 ? "" : "s")",
+                        value: Binding(get: { order.pumps[f] ?? 0 },
+                                       set: { order.pumps[f] = $0 == 0 ? nil : $0 }), in: 0...12)
+            }
+            Menu {
+                ForEach(Flavor.allCases.filter { order.pumps[$0] == nil }) { f in
+                    Button(f.label) { order.pumps[f] = 1 }
+                }
+            } label: { Label("Add a flavor", systemImage: "plus") }
+            Stepper("Sugar or sweetener packets: \(order.sweetenerPackets)", value: $order.sweetenerPackets, in: 0...8)
+        }
+    }
+
+    @ViewBuilder private func extrasSection(_ recipe: DrinkRecipe) -> some View {
+        Section("Espresso and toppings") {
+            if recipe.base != .refresher && recipe.base != .energy && recipe.base != .tea {
+                Stepper("Espresso shots: \(order.shots)", value: $order.shots, in: 0...8)
+            }
+            Toggle("Whipped cream", isOn: $order.whip)
+            Toggle("Caramel drizzle", isOn: $order.drizzle)
+            Toggle("Sweet cream or cold foam", isOn: $order.sweetCream)
+        }
+    }
+
+    @ViewBuilder private var saveSection: some View {
+        Section {
+            Toggle("Save to My foods", isOn: $saveFavorite)
+        } footer: {
+            Text("Saved drinks come back in one tap from Recent and My foods.")
         }
     }
 
