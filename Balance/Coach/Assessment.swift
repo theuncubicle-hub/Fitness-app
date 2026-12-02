@@ -300,6 +300,12 @@ struct Assessment: Codable, Equatable {
 
     // Where
     var place: WorkoutPlace = .home
+    /// Every place she works out (home, gym, outdoors). Optional so older answers still load.
+    var placesRaw: [String]? = nil
+    /// Terms she knows: sets, reps, rest, progressive overload. Optional so older answers still load.
+    var knownTerms: [String]? = nil
+    /// "targeted" (Whole body / Arms, chest & back / Legs & glutes) or "whole" (whole body each day).
+    var splitStyle: String? = nil
 
     // Health (optional)
     var lifeStage: LifeStage = .notApplicable
@@ -361,6 +367,25 @@ struct Assessment: Codable, Equatable {
 }
 
 extension Assessment {
+    var places: Set<WorkoutPlace> {
+        get {
+            if let raw = placesRaw { return Set(raw.compactMap(WorkoutPlace.init)) }
+            return place == .both ? [.home, .gym] : [place]
+        }
+        set {
+            let p = newValue.subtracting([.both])
+            placesRaw = p.map(\.rawValue).sorted()
+            if p.contains(.gym) && (p.contains(.home) || p.contains(.outdoors)) { place = .both }
+            else if p.contains(.gym) { place = .gym }
+            else if p.contains(.home) { place = .home }
+            else if p.contains(.outdoors) { place = .outdoors }
+            else { place = .home }
+        }
+    }
+    var usesTargetedSplit: Bool { (splitStyle ?? "targeted") == "targeted" }
+
+    static let terms = ["Sets", "Reps", "Rest between sets", "Progressive overload"]
+
     var allGoals: [PrimaryGoal] { [goal] + (moreGoals ?? []).filter { $0 != goal } }
     func has(_ g: PrimaryGoal) -> Bool { allGoals.contains(g) }
 }

@@ -3,7 +3,7 @@ import SwiftData
 
 enum EquipmentKind: String, CaseIterable, Identifiable, Codable {
     // Free weights and home
-    case dumbbells, adjustableDumbbells, barbell, plates, kettlebells, bands, bench, rack, pullUpBar, mat, stabilityBall
+    case dumbbells, adjustableDumbbells, barbell, plates, kettlebells, bands, bench, rack, pullUpBar, mat, stabilityBall, vibrationPlate, bicycle
     // Machines
     case homeGym, cableMachine, latPulldown, smithMachine, legPress, chestPressMachine, shoulderPressMachine, legCurl, legExtension
     // Cardio
@@ -24,6 +24,8 @@ enum EquipmentKind: String, CaseIterable, Identifiable, Codable {
         case .pullUpBar: return "Pull-up bar"
         case .mat: return "Exercise mat"
         case .stabilityBall: return "Exercise ball"
+        case .vibrationPlate: return "Vibration plate"
+        case .bicycle: return "Bike (outdoor)"
         case .homeGym: return "Home gym station"
         case .cableMachine: return "Cable machine"
         case .latPulldown: return "Lat pulldown"
@@ -53,6 +55,8 @@ enum EquipmentKind: String, CaseIterable, Identifiable, Codable {
         case .pullUpBar: return "figure.play"
         case .mat: return "rectangle"
         case .stabilityBall: return "circle"
+        case .vibrationPlate: return "waveform.path"
+        case .bicycle: return "bicycle"
         case .treadmill, .walkingPad: return "figure.walk.treadmill"
         case .exerciseBike, .cardio: return "figure.indoor.cycle"
         case .rower: return "figure.indoor.rower"

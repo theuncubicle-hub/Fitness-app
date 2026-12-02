@@ -21,7 +21,23 @@ struct TrainView: View {
     @State private var showExtra = false
     @State private var showWalks = false
     @State private var showStretch = false
+    @State private var addOn: AddOnWorkout?
+    @State private var guided: GuidedLaunchItem?
     @Query(sort: \WeightEntry.date, order: .reverse) private var weights: [WeightEntry]
+    @Query private var memories: [CoachMemory]
+
+    struct GuidedLaunchItem: Identifiable {
+        let id = UUID()
+        let title: String
+        let steps: [GuidedStep]
+    }
+
+    /// Core-safe add-ons when she's postpartum or told her coach she's healing her core.
+    private var coreSafe: Bool {
+        if profile.assessment?.pregnantOrPostpartum == true { return true }
+        let words = ["diastasis", "pelvic floor", "postpartum", "c-section", "twins", "baby", "core healing", "healing my core"]
+        return memories.contains { m in words.contains { m.text.lowercased().contains($0) } }
+    }
 
     var body: some View {
         NavigationStack {
@@ -29,7 +45,8 @@ struct TrainView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     PlanReader { plan in
                         if let plan {
-                            WeekPlanCard(plan: plan, profile: profile, open: { planDay = $0 }, addExtra: { showExtra = true })
+                            WeekPlanCard(plan: plan, profile: profile, open: { planDay = $0 }, addExtra: { showExtra = true },
+                                         startRoutine: { r, dayID in start(r, planDayID: dayID) })
                                 .sheet(isPresented: $showExtra) {
                                     ExtraWorkoutSheet(plan: plan, repeatDay: { planDay = $0 }, cardio: { pick($0) },
                                                       stretch: { showStretch = true }, ownWorkout: { pick(.strength) })
@@ -45,6 +62,9 @@ struct TrainView: View {
                         }
                     }
 
+                    SectionTitle(title: "Featured add-ons")
+                    AddOnGrid(coreSafe: coreSafe) { addOn = $0 }
+
                     SectionTitle(title: "Start an activity")
                     ActivityGrid { pick($0) }
                     Text("Each one opens a Ready screen. Nothing starts until you tap Start.")
@@ -52,11 +72,11 @@ struct TrainView: View {
 
                     WalkingCard(profile: profile)
 
-                    SectionTitle(title: "Routines", trailing: "New") { newRoutine() }
+                    SectionTitle(title: "My workouts", trailing: "New") { newRoutine() }
 
                     if routines.isEmpty {
-                        EmptyStateView(symbol: "list.bullet.rectangle", title: "No routines yet",
-                                       message: "Save the workouts you repeat, like “Leg Day”, and start them with one tap.")
+                        EmptyStateView(symbol: "list.bullet.rectangle", title: "No saved workouts yet",
+                                       message: "Save the workouts you repeat, or ask your coach to build one, and start them with one tap.")
                             .card()
                     }
                     ForEach(routines) { routine in
@@ -95,7 +115,13 @@ struct TrainView: View {
             }
             .scrollIndicators(.hidden)
             .screenBackground()
-            .navigationTitle("Move")
+            .navigationTitle("Workout")
+            .sheet(item: $addOn) { a in
+                AddOnPreview(addOn: a, startStrength: { items in startAddOn(a, items) }, startGuided: { moves in
+                    Task { try? await Task.sleep(for: .milliseconds(400)); guided = GuidedLaunchItem(title: a.title, steps: GuidedStep.steps(for: moves)) }
+                })
+            }
+            .fullScreenCover(item: $guided) { g in GuidedSessionView(title: g.title, steps: g.steps) }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { AskCoachButton(profile: profile) } }
             .navigationDestination(isPresented: $showWalks) { WalkHubView(profile: profile) }
             .navigationDestination(isPresented: $showStretch) { FlexibilityView(profile: profile) }
@@ -144,11 +170,20 @@ struct TrainView: View {
         }
     }
 
-    private func start(_ routine: Routine?) {
+    private func start(_ routine: Routine?, planDayID: String? = nil) {
         guard active.isEmpty else { showActiveAlert = true; return }
-        WorkoutActions.start(routine: routine, in: context)
+        let workout = WorkoutActions.start(routine: routine, in: context)
+        if let planDayID { workout.planDayID = planDayID }
         Haptics.success()
         presenter.isPresented = true
+    }
+
+    private func startAddOn(_ a: AddOnWorkout, _ items: [AddOnWorkout.Item]) {
+        guard active.isEmpty else { showActiveAlert = true; return }
+        let workout = WorkoutActions.start(routine: nil, in: context)
+        workout.name = a.title
+        for i in items { WorkoutActions.add(exerciseID: i.exerciseID, to: workout, sets: i.sets, reps: i.reps, rest: 45, in: context) }
+        Task { try? await Task.sleep(for: .milliseconds(400)); presenter.isPresented = true }
     }
 
     private func newRoutine() {

@@ -19,8 +19,8 @@ struct AssessmentFlow: View {
 
     private enum Step: Int, CaseIterable { case goal, experience, experience2, schedule, body, place, equipment, health, nutrition, result }
     private var current: Step { Step(rawValue: step) ?? .goal }
-    private var showsGym: Bool { a.place == .gym || a.place == .both }
-    private var showsHome: Bool { a.place == .home || a.place == .both || a.place == .outdoors }
+    private var showsGym: Bool { a.places.contains(.gym) }
+    private var showsHome: Bool { a.places.contains(.home) || a.places.contains(.outdoors) }
 
     var body: some View {
         NavigationStack {
@@ -174,7 +174,17 @@ struct AssessmentFlow: View {
             PickerCard(title: "How long have you exercised consistently?", options: Consistency.allCases, label: \.label, selection: $a.consistency)
             PickerCard(title: "When did you last exercise regularly?", options: LastActive.allCases, label: \.label, selection: $a.lastActive)
             YesNoRow(title: "Do you know how to choose a starting weight?", value: $a.knowsStartingWeight)
-            YesNoRow(title: "Are you familiar with sets, reps, rest and progressive overload?", value: $a.knowsSetsReps)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Which of these are you familiar with? Check all that apply.").font(.subheadline.weight(.semibold))
+                ChipGrid(items: Assessment.terms, label: { $0 }, selected: Set(a.knownTerms ?? [])) { term in
+                    var set = Set(a.knownTerms ?? [])
+                    set.toggle(term)
+                    a.knownTerms = Assessment.terms.filter(set.contains)
+                    a.knowsSetsReps = set.count >= 3
+                }
+                Text("Anything you don't know yet, we'll explain as you go.").font(.caption).foregroundStyle(.secondary)
+            }
+            .card()
         }
     }
 
@@ -207,9 +217,13 @@ struct AssessmentFlow: View {
 
     private var placeStep: some View {
         Group {
-            header("Where do you work out?", "You can add more places later.")
-            ForEach(WorkoutPlace.allCases) { p in
-                ChoiceRow(title: p.label, symbol: p.symbol, selected: a.place == p) { a.place = p }
+            header("Where do you work out?", "Pick all that apply. You can change this later.")
+            ForEach([WorkoutPlace.home, .gym, .outdoors]) { p in
+                ChoiceRow(title: p.label, symbol: p.symbol, selected: a.places.contains(p)) {
+                    var set = a.places
+                    if set.contains(p) { if set.count > 1 { set.remove(p) } } else { set.insert(p) }
+                    a.places = set
+                }
             }
         }
     }
@@ -218,7 +232,7 @@ struct AssessmentFlow: View {
         Group {
             header("Your equipment", "Pick what you have. Your workouts will only use these.")
             if showsHome {
-                Text(a.place == .outdoors ? "What can you bring or use outside?" : "At home").font(.headline)
+                Text(a.places.contains(.home) ? (a.places.contains(.outdoors) ? "At home and what you bring outside" : "At home") : "What can you bring or use outside?").font(.headline)
                 EquipmentPicker(selection: $homeEquipment, groups: [.free, .machines])
                 if homeEquipment.contains(EquipmentKind.dumbbells.rawValue) || homeEquipment.contains(EquipmentKind.adjustableDumbbells.rawValue) {
                     WeightInput(label: "Heaviest dumbbell", kg: $dumbbellMax, metric: profile.usesMetric).card()
@@ -351,7 +365,8 @@ struct AssessmentFlow: View {
             if place != .gym { p.dumbbellMaxKg = dumbbellMax; p.ownedWeights = homeWeights; p.placeRaw = place.rawValue }
             if active { p.activate(in: context) }
         }
-        if showsHome { upsert(place: a.place == .outdoors ? .outdoors : .home, name: a.place == .outdoors ? "Outdoors" : "Home", equipment: homeEquipment, active: a.place != .gym) }
+        let outdoorsOnly = !a.places.contains(.home) && a.places.contains(.outdoors)
+        if showsHome { upsert(place: outdoorsOnly ? .outdoors : .home, name: outdoorsOnly ? "Outdoors" : "Home", equipment: homeEquipment, active: a.place != .gym) }
         if showsGym { upsert(place: .gym, name: "Gym", equipment: gymEquipment, active: a.place == .gym) }
         var g = gear
         g.answered = true

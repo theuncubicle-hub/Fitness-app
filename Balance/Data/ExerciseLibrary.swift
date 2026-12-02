@@ -22,7 +22,8 @@ struct ExerciseInfo: Identifiable, Hashable, Decodable {
 
     static func custom(_ c: CustomExercise) -> ExerciseInfo {
         ExerciseInfo(id: c.id, name: c.name, category: "strength", equipment: c.equipment.lowercased(),
-                     level: "", primary: [c.muscle.lowercased()], secondary: [], steps: [], frames: 0)
+                     level: "", primary: [c.muscle.lowercased()], secondary: [],
+                     steps: c.notes.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }, frames: 0)
     }
 }
 
@@ -44,9 +45,9 @@ final class ExerciseLibrary {
         if let url = Bundle.main.url(forResource: "exercises", withExtension: "json"),
            let data = try? Data(contentsOf: url),
            let list = try? JSONDecoder().decode([ExerciseInfo].self, from: data) {
-            all = list + ActivityCatalog.infos
+            all = list + ExtraMoves.infos + ActivityCatalog.infos
         } else {
-            all = ActivityCatalog.infos
+            all = ExtraMoves.infos + ActivityCatalog.infos
         }
         byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     }

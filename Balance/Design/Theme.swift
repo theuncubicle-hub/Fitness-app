@@ -2,11 +2,12 @@ import SwiftUI
 
 /// The app's main color. She picks it in More › Theme and colors, separately from the seasonal theme.
 enum AccentChoice: String, CaseIterable, Identifiable {
-    case teal, ocean, sage, plum, rose, slate, sunset
+    case teal, forest, ocean, sage, plum, rose, slate, sunset
     var id: String { rawValue }
     var label: String {
         switch self {
         case .teal: return "Deep teal"
+        case .forest: return "Forest green"
         case .ocean: return "Ocean blue"
         case .sage: return "Sage green"
         case .plum: return "Plum"
@@ -19,6 +20,7 @@ enum AccentChoice: String, CaseIterable, Identifiable {
     var hex: (light: UInt32, dark: UInt32) {
         switch self {
         case .teal: return (0x0E7C7B, 0x3FB5B2)
+        case .forest: return (0x40594B, 0x7FA38D)
         case .ocean: return (0x2563EB, 0x5B8DF6)
         case .sage: return (0x3F7A57, 0x6FB08A)
         case .plum: return (0x7B4FA8, 0xA886D6)

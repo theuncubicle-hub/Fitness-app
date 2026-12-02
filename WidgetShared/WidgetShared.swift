@@ -109,6 +109,7 @@ enum BrandColor {
         case "rose": pair = (0xC2416B, 0xE77A9C)
         case "slate": pair = (0x44566B, 0x8EA2B8)
         case "sunset": pair = (0xE8552F, 0xFF6B47)
+        case "forest": pair = (0x40594B, 0x7FA38D)
         default: pair = (0x0E7C7B, 0x3FB5B2)
         }
         func rgb(_ h: UInt32) -> (Double, Double, Double) {

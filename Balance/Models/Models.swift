@@ -353,6 +353,8 @@ final class CustomExercise {
     var name: String = ""
     var muscle: String = ""
     var equipment: String = ""
+    /// Her own how-to notes, shown on the exercise.
+    var notes: String = ""
 
     init(name: String, muscle: String, equipment: String) {
         self.name = name
@@ -401,5 +403,33 @@ enum AppSchema {
         UserProfile.self, FoodItem.self, FoodEntry.self, WeightEntry.self,
         Routine.self, RoutineExercise.self, Workout.self, WorkoutExercise.self, WorkoutSet.self,
         CustomExercise.self, EquipmentProfile.self, StoredDoc.self,
+        CoachMemory.self, BodyMeasurement.self,
     ]
+}
+
+/// A fact the coach remembers, saved only after she approves it.
+@Model
+final class CoachMemory {
+    var id: UUID = UUID()
+    var text: String = ""
+    var createdAt: Date = Date()
+
+    init(text: String) { self.text = text }
+}
+
+/// Body measurements, stored in centimeters. Empty spots stay nil (unknown, not zero).
+@Model
+final class BodyMeasurement {
+    var id: UUID = UUID()
+    var date: Date = Date()
+    var neckCm: Double?
+    var chestCm: Double?
+    var waistCm: Double?
+    var hipsCm: Double?
+    var leftArmCm: Double?
+    var rightArmCm: Double?
+    var leftThighCm: Double?
+    var rightThighCm: Double?
+
+    init(date: Date = Date()) { self.date = date }
 }

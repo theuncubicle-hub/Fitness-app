@@ -4,6 +4,11 @@ import SwiftUI
 /// The More tab: profile, plan settings, app settings and help, in one menu.
 struct SettingsView: View {
     @Bindable var profile: UserProfile
+    var inSheet = false
+    @Environment(\.dismiss) private var dismissSheet
+    @Environment(\.modelContext) private var context
+    @State private var showCoachStyle = false
+    @State private var showCoachPicker = false
     @Query(sort: \WeightEntry.date, order: .reverse) private var weights: [WeightEntry]
     @State private var editGoals = false
     @State private var showAssessment = false
@@ -34,6 +39,22 @@ struct SettingsView: View {
                     }
                 }
 
+                Section("Your coach") {
+                    let p = CoachSettings.shared.persona
+                    Button { showCoachPicker = true } label: {
+                        HStack(spacing: 12) {
+                            Image(p.headshot).resizable().scaledToFill().frame(width: 34, height: 34).clipShape(Circle())
+                                .background(p.tint, in: Circle())
+                            Text("Coach").foregroundStyle(.primary)
+                            Spacer()
+                            Text(p.name).foregroundStyle(.secondary)
+                        }
+                    }
+                    Button { showCoachStyle = true } label: {
+                        menuLabel("Coach style and memory", value: "", symbol: "slider.horizontal.3")
+                    }
+                }
+
                 Section("My plan") {
                     row("Goals and calories", value: "\(targets.calories) cal", symbol: "target") { editGoals = true }
                     Button { showAssessment = true } label: {
@@ -42,6 +63,19 @@ struct SettingsView: View {
                     }
                     NavigationLink { NutritionSettingsView(profile: profile) } label: {
                         menuLabel("Macros", value: "\(targets.proteinG) g protein", symbol: "chart.pie")
+                    }
+                    Picker(selection: Binding(
+                        get: { profile.assessment?.usesTargetedSplit ?? true },
+                        set: { targeted in
+                            guard var a = profile.assessment else { return }
+                            a.splitStyle = targeted ? "targeted" : "whole"
+                            profile.assessment = a
+                            Coach.rebuildPlan(profile: profile, context: context)
+                        })) {
+                        Text("Targeted days").tag(true)
+                        Text("Whole body each day").tag(false)
+                    } label: {
+                        menuLabel("Workout split", value: "", symbol: "square.split.2x2")
                     }
                     NavigationLink { WeighInSettingsView() } label: {
                         menuLabel("Weigh-ins", value: WeighInSchedule.load().summary, symbol: "scalemass")
@@ -88,8 +122,14 @@ struct SettingsView: View {
             }
             .scrollContentBackground(.hidden)
             .screenBackground()
-            .navigationTitle("More")
+            .navigationTitle("Profile and settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if inSheet { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismissSheet() }.fontWeight(.semibold) } }
+            }
             .fullScreenCover(isPresented: $showAssessment) { AssessmentFlow(profile: profile) }
+            .sheet(isPresented: $showCoachStyle) { CoachStyleView(profile: profile) }
+            .sheet(isPresented: $showCoachPicker) { CoachPickerView(profile: profile) }
             .sheet(isPresented: $editGoals) {
                 NavigationStack { GoalsEditor(profile: profile) }
             }

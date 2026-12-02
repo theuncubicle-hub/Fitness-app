@@ -12,8 +12,8 @@ struct TodayView: View {
                 .id(day)
                 .screenBackground()
                 .toolbar {
+                    ToolbarItem(placement: .topBarLeading) { ProfileButton(profile: profile) }
                     ToolbarItem(placement: .principal) { dayPicker }
-                    ToolbarItem(placement: .topBarTrailing) { AskCoachButton(profile: profile) }
                 }
                 .navigationBarTitleDisplayMode(.inline)
         }
@@ -99,13 +99,21 @@ struct DayDiary: View {
             VStack(spacing: 14) {
                 ThemeBanner(title: greeting, subtitle: day.formatted(.dateTime.month(.wide).day()))
 
-                CalorieSummaryCard(budget: budget, eaten: eaten, exercise: exercise,
-                                   showsExercise: profile.addExerciseCalories,
-                                   protein: entries.reduce(0) { $0 + $1.protein },
-                                   carbs: entries.reduce(0) { $0 + $1.carbs },
-                                   fat: entries.reduce(0) { $0 + $1.fat },
-                                   targets: targets,
-                                   openMacro: { macroFocus = $0 })
+                if Calendar.current.isDateInToday(day) {
+                    TodayCoachCard(didWorkout: !workouts.isEmpty, openTab: openTab)
+                }
+
+                if detailed {
+                    CalorieSummaryCard(budget: budget, eaten: eaten, exercise: exercise,
+                                       showsExercise: profile.addExerciseCalories,
+                                       protein: entries.reduce(0) { $0 + $1.protein },
+                                       carbs: entries.reduce(0) { $0 + $1.carbs },
+                                       fat: entries.reduce(0) { $0 + $1.fat },
+                                       targets: targets,
+                                       openMacro: { macroFocus = $0 })
+                } else {
+                    SimpleCalorieCard(budget: budget, eaten: eaten)
+                }
 
                 if weighInDue {
                     WeightCard(latest: weights.first, metric: profile.usesMetric, due: true) { showWeight = true }
@@ -121,7 +129,7 @@ struct DayDiary: View {
                           delete: { FoodLog.delete($0, in: context) },
                           copyYesterday: { copyYesterday($0) })
 
-                if !workouts.isEmpty {
+                if !workouts.isEmpty && detailed {
                     VStack(alignment: .leading, spacing: 10) {
                         SectionTitle(title: "Workouts")
                         ForEach(workouts) { w in
@@ -133,7 +141,7 @@ struct DayDiary: View {
                     }
                 }
 
-                if !weighInDue {
+                if !weighInDue && detailed {
                     WeightCard(latest: weights.first, metric: profile.usesMetric, due: false) { showWeight = true }
                 }
             }
@@ -145,7 +153,7 @@ struct DayDiary: View {
             Menu {
                 Button("Log food", systemImage: "fork.knife") { addingMeal = Meal.now }
                 Button("Log a weigh-in", systemImage: "scalemass") { showWeight = true }
-                Button("Start a workout or walk", systemImage: "figure.run") { openTab(.move) }
+                Button("Start a workout or walk", systemImage: "figure.run") { openTab(.workout) }
             } label: {
                 Image(systemName: "plus")
                     .font(.title2.weight(.semibold))
@@ -191,6 +199,66 @@ struct DayDiary: View {
 }
 
 // MARK: - Calorie summary
+
+/// Simple view: one line for food, no rings or macro bars.
+struct SimpleCalorieCard: View {
+    var budget: Double
+    var eaten: Double
+
+    var body: some View {
+        let left = budget - eaten
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(abs(left).whole).font(.number(28, weight: .bold))
+                Text(left < 0 ? "calories over" : "calories left").font(.subheadline).foregroundStyle(.secondary)
+                Spacer()
+                Text("\(eaten.whole) eaten").font(.subheadline).foregroundStyle(.secondary)
+            }
+            ProgressView(value: min(1, budget > 0 ? eaten / budget : 0)).tint(left < 0 ? .red : Color.brand)
+        }
+        .card()
+    }
+}
+
+/// Her coach's note for today, with a shortcut to the workout and the chat.
+struct TodayCoachCard: View {
+    var didWorkout: Bool
+    var openTab: (AppTab) -> Void
+    @Environment(\.modelContext) private var context
+    @Query(filter: #Predicate<Workout> { $0.endedAt != nil }, sort: \Workout.startedAt, order: .reverse) private var finished: [Workout]
+
+    var body: some View {
+        let p = CoachSettings.shared.persona
+        HStack(alignment: .top, spacing: 12) {
+            Image(p.headshot).resizable().scaledToFill().frame(width: 52, height: 52).clipShape(Circle())
+                .background(p.tint, in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(p.name).font(.subheadline.weight(.bold)).foregroundStyle(p.accent)
+                Text(message(p)).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    if !didWorkout {
+                        Button("See workout") { openTab(.workout) }.buttonStyle(.soft)
+                    }
+                    Button("Ask \(p.name)") { openTab(.coach) }.buttonStyle(.soft)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .card()
+        .overlay(RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous).stroke(p.accent.opacity(0.35), lineWidth: 1.5))
+    }
+
+    private func message(_ p: CoachPersona) -> String {
+        if didWorkout { return p.afterWorkout }
+        guard let plan = Coach.plan(in: context), let next = plan.nextDay else { return p.greeting }
+        let last = finished.first?.startedAt
+        let daysSince = last.map { Calendar.current.dateComponents([.day], from: $0.startOfDay, to: Date().startOfDay).day ?? 0 } ?? 0
+        if daysSince >= 3 { return p.missedDay + " Up next: \(next.name)." }
+        if next.isActive { return p.restDay }
+        return "\(p.greeting) Up next: \(next.name)."
+    }
+}
 
 struct CalorieSummaryCard: View {
     var budget: Double

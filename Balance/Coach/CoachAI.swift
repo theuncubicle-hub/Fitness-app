@@ -8,6 +8,14 @@ struct ChatMessage: Identifiable, Hashable {
     let id = UUID()
     let fromUser: Bool
     var text: String
+    /// The question this reply answers (used to name a saved workout).
+    var question: String = ""
+    /// The reply describes a workout she can save.
+    var offersSave = false
+    /// A fact from her message the coach offers to remember.
+    var memoryOffer: String?
+    /// Written from the app's rules, not by Apple Intelligence.
+    var fromRules = false
 }
 
 enum CoachAIStatus: Equatable {
@@ -35,6 +43,9 @@ final class CoachChat {
     @ObservationIgnored private var session: AnyObject?
     @ObservationIgnored private var contextText = ""
     @ObservationIgnored var fallback: (String) -> String = { _ in "" }
+    @ObservationIgnored var assessment: Assessment?
+    @ObservationIgnored var memories: [String] = []
+    @ObservationIgnored var style = ""
 
     init() { status = Self.currentStatus() }
 
@@ -71,11 +82,45 @@ final class CoachChat {
         isThinking = true
         defer { isThinking = false }
         status = Self.currentStatus()
-        if status == .available, let reply = await askModel(trimmed) {
-            messages.append(ChatMessage(fromUser: false, text: reply))
-        } else {
-            messages.append(ChatMessage(fromUser: false, text: fallback(trimmed)))
+        switch CoachSafety.screen(trimmed, assessment: assessment, memories: memories) {
+        case .respond(let fixed):
+            messages.append(ChatMessage(fromUser: false, text: fixed, question: trimmed, fromRules: true))
+        case .ask(let limits):
+            let prompt = limits.isEmpty ? trimmed : trimmed + "\n\n(Safety limits for your answer: " + limits.map(\.instruction).joined(separator: " ") + ")"
+            if status == .available, var reply = await askModel(prompt) {
+                // Independent check: if the reply still breaks a limit, ask once more, then remove those lines.
+                var bad = CoachSafety.violations(in: reply, limits: limits)
+                if !bad.isEmpty, let retry = await askModel(prompt + " Do not mention: \(bad.joined(separator: ", ")).") {
+                    reply = retry
+                    bad = CoachSafety.violations(in: reply, limits: limits)
+                }
+                if !bad.isEmpty { reply = CoachSafety.scrub(reply, banned: bad) }
+                var msg = ChatMessage(fromUser: false, text: reply, question: trimmed)
+                msg.offersSave = CoachWorkoutDraft.looksLikeWorkout(reply)
+                messages.append(msg)
+                if let fact = await memoryCandidate(trimmed), !memories.contains(where: { $0.caseInsensitiveCompare(fact) == .orderedSame }) {
+                    messages[messages.count - 1].memoryOffer = fact
+                }
+            } else {
+                messages.append(ChatMessage(fromUser: false, text: fallback(trimmed), question: trimmed, fromRules: true))
+            }
         }
+    }
+
+    /// A lasting fact from her message worth remembering, if any. She approves it before it's saved.
+    private func memoryCandidate(_ text: String) async -> String? {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *) {
+            let session = LanguageModelSession(instructions: """
+            Decide whether the user's message states a lasting personal fact a fitness coach should remember: equipment she has or lacks, where or when she works out, preferences, dislikes, injuries, recovery or health situations she mentions. If yes, restate it in under 12 words, starting with a verb or noun, written about her (for example 'Has no pull-up bar' or 'Rebuilding core after twins'). If not, return an empty string.
+            """)
+            if let r = try? await session.respond(to: text, generating: AIMemoryFact.self).content {
+                let fact = r.fact.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".\"")))
+                return fact.count >= 6 && fact.count <= 90 ? fact : nil
+            }
+        }
+        #endif
+        return nil
     }
 
     private func askModel(_ prompt: String) async -> String? {
@@ -86,7 +131,8 @@ final class CoachChat {
                 if let existing = session as? LanguageModelSession, attempt == 0 {
                     model = existing
                 } else {
-                    model = LanguageModelSession(instructions: Self.instructions + "\n\nWhat you know about her:\n" + contextText)
+                    let remembered = memories.isEmpty ? "" : "\n\nThings she asked you to remember:\n- " + memories.joined(separator: "\n- ")
+                    model = LanguageModelSession(instructions: Self.instructions + "\n\n" + style + "\n\nWhat you know about her:\n" + contextText + remembered)
                     session = model
                 }
                 do {
@@ -104,7 +150,8 @@ final class CoachChat {
 
     static let instructions = """
     You are the coach inside Balance, a fitness and nutrition app. Speak like a friendly, knowledgeable personal trainer talking to someone who may be new to exercise and may feel self-conscious. Use plain everyday words, short sentences and no jargon (explain any fitness term you use).
-    Keep answers under 120 words unless asked for more. Use short numbered steps for how-to answers.
+    Keep answers under 120 words unless asked for more (a full workout can be longer). Use short numbered steps for how-to answers.
+    When you suggest a workout, list each exercise on its own line as "Name: sets x reps" or "Name: sets x seconds", with a short heading.
     Base advice on the user's data below: her experience level, goal, equipment, limitations and today's plan. Only suggest exercises she can do with her equipment.
     For starting weights, tell her to pick a weight where the last 2–3 reps feel hard but form stays clean, and to start lighter when unsure.
     You give general wellness and fitness guidance, not medical care. Never give medication, insulin or supplement dosing. If she mentions pain, injury, dizziness, chest pain or a medical condition question, tell her to stop the exercise and check with her doctor.
@@ -113,13 +160,22 @@ final class CoachChat {
 }
 
 /// Builds the short summary of her data the coach sees, and the rule-based fallback answers.
+#if canImport(FoundationModels)
+@available(iOS 26.0, *)
+@Generable
+struct AIMemoryFact {
+    @Guide(description: "The fact in under 12 words, or an empty string if there is nothing lasting to remember")
+    var fact: String
+}
+#endif
+
 enum CoachContext {
     static func summary(profile: UserProfile, input: CoachInput, plan: TrainingPlan?, targets: DailyTargets,
                         eatenKcal: Double, eatenProtein: Double, focusExercise: ExerciseInfo?) -> String {
         let a = input.assessment
         var lines: [String] = []
         lines.append("Age \(profile.age), \(profile.sex.label.lowercased()), weight \(Units.weight(input.weightKg, metric: input.metric, decimals: 0)).")
-        lines.append("Experience: \(a.level.label). Goals: \(a.allGoals.map(\.label).joined(separator: ", ")). Trains \(a.targetDays) days a week, about \(a.sessionMinutes) minutes, at \(a.place.label.lowercased()).")
+        lines.append("Experience: \(a.level.label). Goals: \(a.allGoals.map(\.label).joined(separator: ", ")). Trains \(a.targetDays) days a week, about \(a.sessionMinutes) minutes, at \(a.places.map { $0.label.lowercased() }.sorted().joined(separator: " and ")).")
         let equipment = input.equipment.compactMap { EquipmentKind(rawValue: $0)?.label }.sorted()
         lines.append("Equipment (\(input.equipmentName)): \(equipment.isEmpty ? "none, bodyweight only" : equipment.joined(separator: ", ")).")
         if !a.limitations.isEmpty { lines.append("Go easy on: \(a.limitations.map(\.label).joined(separator: ", ")).") }
@@ -127,6 +183,10 @@ enum CoachContext {
         if a.lifeStage.isMenopausal { lines.append("Life stage: \(a.lifeStage.label).") }
         if a.metabolic != .none { lines.append("Health: \(a.metabolic.label).") }
         if a.pregnantOrPostpartum { lines.append("Pregnant or postpartum: keep it gentle.") }
+        if let known = a.knownTerms {
+            let unknown = Assessment.terms.filter { !known.contains($0) }
+            if !unknown.isEmpty { lines.append("Explain these terms when they come up: \(unknown.joined(separator: ", ").lowercased()).") }
+        }
         lines.append("Diet: \(a.diet.label)\(a.allergies.isEmpty ? "" : ", allergic to \(a.allergies.map(\.label).joined(separator: ", "))").")
         lines.append("Today: \(Int(eatenKcal)) of \(targets.calories) calories, \(Int(eatenProtein)) of \(targets.proteinG) g protein.")
         if let plan, let day = plan.nextDay {

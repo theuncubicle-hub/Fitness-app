@@ -127,7 +127,7 @@ enum ProgramEngine {
         var input = input
         input.assessment = a
         let days = min(6, max(2, a.targetDays))
-        let templates = dayTemplates(level: a.level, days: days, goal: a.goal)
+        let templates = dayTemplates(level: a.level, days: days, goal: a.goal, targeted: a.usesTargetedSplit)
         var planDays: [PlanDay] = []
         for t in templates {
             var used = Set<String>()
@@ -167,7 +167,18 @@ enum ProgramEngine {
 
     struct DayTemplate { let name: String; let focus: String; let patterns: [Pattern]; var kind = "strength" }
 
-    static func dayTemplates(level: ExperienceLevel, days: Int, goal: PrimaryGoal) -> [DayTemplate] {
+    static func dayTemplates(level: ExperienceLevel, days: Int, goal: PrimaryGoal, targeted: Bool = false) -> [DayTemplate] {
+        // Her requested 3-day split: Whole body, Arms/chest/back, Legs/glutes. Abs and core are optional add-ons.
+        if targeted && days == 3 && level != .advanced {
+            let more = level == .intermediate
+            return [
+                DayTemplate(name: "Day A", focus: "Whole body", patterns: [.squat, .hPush, .hPull, .hinge, .core]),
+                DayTemplate(name: "Day B", focus: "Arms, chest & back",
+                            patterns: [.hPush, .hPull, .vPush, .vPull, .biceps, .triceps] + (more ? [.rearDelt] : [])),
+                DayTemplate(name: "Day C", focus: "Legs & glutes",
+                            patterns: [.squat, .hinge, .glute, .lunge, .kneeCurl] + (more ? [.calves] : [])),
+            ]
+        }
         let fullA = DayTemplate(name: "Day A", focus: "Full body", patterns: [.squat, .hPush, .hPull, .hinge, .core])
         let fullB = DayTemplate(name: "Day B", focus: "Full body", patterns: [.hinge, .vPull, .vPush, .lunge, .core])
         let fullC = DayTemplate(name: "Day C", focus: "Full body", patterns: [.lunge, .hPush, .vPull, .squat, .core])

@@ -33,6 +33,7 @@ struct ProgressScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     weightCard
+                    MeasurementsCard(metric: metric)
                     caloriesCard
                     workoutsCard
                     if !weights.isEmpty {
@@ -53,6 +54,7 @@ struct ProgressScreen: View {
             .scrollIndicators(.hidden)
             .screenBackground()
             .navigationTitle("Progress")
+            .toolbar { ToolbarItem(placement: .topBarLeading) { ProfileButton(profile: profile) } }
             .sheet(isPresented: $showWeight) {
                 LogWeightView(profile: profile, current: current).presentationDetents([.medium])
             }

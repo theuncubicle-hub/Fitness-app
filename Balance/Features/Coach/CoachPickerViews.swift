@@ -1,0 +1,371 @@
+import SwiftData
+import SwiftUI
+
+/// "Meet your coach": a recommended coach with the reason, plus all six to browse.
+struct CoachPickerView: View {
+    @Bindable var profile: UserProfile
+    /// Shown during first setup (no Cancel).
+    var firstTime = false
+    var onDone: () -> Void = {}
+    @Environment(\.dismiss) private var dismiss
+    @State private var viewing: CoachID?
+    @State private var confirmSwitch: CoachID?
+    private let settings = CoachSettings.shared
+
+    var body: some View {
+        let rec = CoachMatcher.recommend(profile.assessment)
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Meet your coach").font(.largeTitle.weight(.bold))
+                        Text("Based on your goals and how you like to be coached. You can switch anytime.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    recommended(rec.coach, reason: rec.reason)
+                    Text("OR BROWSE ALL SIX").font(.caption.weight(.bold)).foregroundStyle(.secondary).padding(.top, 4)
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+                        ForEach(CoachID.allCases) { c in
+                            Button { viewing = c } label: { tile(c.persona, current: settings.hasChosen && settings.coach == c) }
+                                .buttonStyle(.plain)
+                        }
+                    }
+                    disclosure
+                }
+                .padding(Metrics.gutter)
+                .padding(.bottom, 20)
+            }
+            .screenBackground()
+            .toolbar {
+                if !firstTime { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            }
+            .sheet(item: $viewing) { c in
+                CoachProfileView(persona: c.persona) { choose(c) }
+            }
+            .confirmationDialog(confirmSwitch.map { "Switch to \($0.persona.name)?" } ?? "", isPresented: Binding(get: { confirmSwitch != nil }, set: { if !$0 { confirmSwitch = nil } }), titleVisibility: .visible) {
+                if let c = confirmSwitch {
+                    Button("Switch to \(c.persona.name)") { apply(c) }
+                }
+            } message: {
+                Text("Your goals, history, plan and memory stay the same. Only your coach's voice and style change.")
+            }
+        }
+    }
+
+    private func recommended(_ c: CoachID, reason: String) -> some View {
+        let p = c.persona
+        return HStack(alignment: .top, spacing: 12) {
+            Image(p.fullBody).resizable().scaledToFit()
+                .frame(width: 104, height: 190)
+                .background(p.tint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("RECOMMENDED FOR YOU").font(.caption2.weight(.bold)).foregroundStyle(.white)
+                    .padding(.horizontal, 8).padding(.vertical, 4).background(Color.brand, in: RoundedRectangle(cornerRadius: 8))
+                Text(p.name).font(.title2.weight(.bold))
+                Text(p.title).font(.subheadline.weight(.semibold)).foregroundStyle(p.accent)
+                Text(reason).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Button { CoachVoice.shared.speak(p.greeting, as: p) } label: {
+                        Label("Hear", systemImage: "speaker.wave.2.fill").font(.footnote.weight(.semibold))
+                    }
+                    .buttonStyle(.soft)
+                    Button("Choose") { choose(c) }.buttonStyle(.soft)
+                }
+            }
+        }
+        .card()
+        .overlay(RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous).stroke(Color.brand, lineWidth: 2))
+    }
+
+    private func tile(_ p: CoachPersona, current: Bool) -> some View {
+        VStack(spacing: 4) {
+            Image(p.fullBody).resizable().scaledToFit().frame(height: 120)
+                .frame(maxWidth: .infinity).background(p.tint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            Text(p.name).font(.subheadline.weight(.bold))
+            Text(p.title.replacingOccurrences(of: "The ", with: "").replacingOccurrences(of: " Coach", with: ""))
+                .font(.caption).foregroundStyle(.secondary)
+            if current { Text("Your coach").font(.caption2.weight(.bold)).foregroundStyle(Color.brand) }
+        }
+        .padding(8)
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var disclosure: some View {
+        Label("Balance coaches are fictional characters powered by AI on your iPhone. They give general wellness guidance, not medical advice.",
+              systemImage: "info.circle")
+            .font(.footnote).foregroundStyle(.secondary).card(padding: 12)
+    }
+
+    private func choose(_ c: CoachID) {
+        viewing = nil
+        if settings.hasChosen && settings.coach != c { confirmSwitch = c } else { apply(c) }
+    }
+
+    private func apply(_ c: CoachID) {
+        settings.coach = c
+        Haptics.success()
+        onDone()
+        dismiss()
+    }
+}
+
+/// One coach: portrait, motto, focus, a sample reply and a voice sample.
+struct CoachProfileView: View {
+    let persona: CoachPersona
+    var choose: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    ZStack(alignment: .bottomLeading) {
+                        persona.tint
+                        Image(persona.waistUp).resizable().scaledToFit().frame(maxWidth: .infinity).padding(.top, 10)
+                            .accessibilityHidden(true)
+                        Text("Fictional AI coach").font(.caption.weight(.semibold)).padding(.horizontal, 9).padding(.vertical, 5)
+                            .background(.regularMaterial, in: Capsule()).padding(12)
+                    }
+                    .frame(height: 300)
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(persona.name).font(.largeTitle.weight(.bold))
+                        Text(persona.title).font(.subheadline.weight(.semibold)).foregroundStyle(persona.accent)
+                    }
+                    Text("“\(persona.motto)”").font(.headline.italic())
+                    Text(persona.bio).font(.subheadline).foregroundStyle(.secondary)
+                    FlowLayout(spacing: 6) {
+                        ForEach(persona.focus, id: \.self) { f in
+                            Text(f).font(.caption.weight(.semibold)).foregroundStyle(persona.accent)
+                                .padding(.horizontal, 10).padding(.vertical, 6).background(persona.tint, in: Capsule())
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("SAMPLE REPLY").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                        Text("“\(persona.sampleReply)”").font(.subheadline)
+                        Button { CoachVoice.shared.speak(persona.sampleReply, as: persona) } label: {
+                            Label("Play voice sample", systemImage: "speaker.wave.2.fill")
+                        }
+                        .buttonStyle(.soft)
+                    }
+                    .card()
+                    Text("Switching coaches later keeps all your goals, history and memory.").font(.footnote).foregroundStyle(.secondary)
+                }
+                .padding(Metrics.gutter)
+                .padding(.bottom, 90)
+            }
+            .screenBackground()
+            .safeAreaInset(edge: .bottom) {
+                Button("Choose \(persona.name)") { choose() }.buttonStyle(.primary).padding(.horizontal, Metrics.gutter).padding(.bottom, 8)
+            }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Back") { CoachVoice.shared.stop(); dismiss() } } }
+        }
+    }
+}
+
+/// How the coach talks to her, and what the coach remembers.
+struct CoachStyleView: View {
+    @Bindable var profile: UserProfile
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @Query(sort: \CoachMemory.createdAt, order: .reverse) private var memories: [CoachMemory]
+    @State private var picker = false
+    @State private var adding = ""
+    @State private var editing: CoachMemory?
+    @State private var confirmClear = false
+    @Bindable private var settings = CoachSettings.shared
+
+    var body: some View {
+        let p = settings.persona
+        NavigationStack {
+            List {
+                Section {
+                    HStack(spacing: 12) {
+                        Image(p.headshot).resizable().scaledToFill().frame(width: 48, height: 48).clipShape(Circle())
+                            .background(p.tint, in: Circle())
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Your coach: \(p.name)").font(.headline)
+                            Button("Switch coach") { picker = true }.font(.subheadline)
+                        }
+                    }
+                    slider("Humor", "Serious", "Playful", $settings.humor)
+                    slider("Intensity", "Gentle", "Push me", $settings.intensity)
+                    slider("Accountability", "Gentle nudges", "Direct", $settings.accountability)
+                    TextField("What should \(p.name) call you?", text: $settings.callMe)
+                    Toggle("Speak replies out loud", isOn: $settings.speaksReplies)
+                } footer: {
+                    Text("\(p.name) keeps the same personality and safety rules. These just fine-tune the tone.")
+                }
+
+                Section {
+                    ForEach(memories) { m in
+                        Button { editing = m } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(m.text).foregroundStyle(.primary)
+                                Text("You approved · \(m.createdAt.formatted(date: .abbreviated, time: .omitted))").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .onDelete { idx in idx.map { memories[$0] }.forEach(context.delete) }
+                    HStack {
+                        TextField("Add something to remember", text: $adding)
+                        Button("Add") {
+                            let t = adding.trimmingCharacters(in: .whitespaces)
+                            guard !t.isEmpty else { return }
+                            context.insert(CoachMemory(text: t))
+                            adding = ""
+                        }
+                        .disabled(adding.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                    if !memories.isEmpty {
+                        Button("Clear all memory", role: .destructive) { confirmClear = true }
+                    }
+                } header: {
+                    Text("What \(p.name) remembers")
+                } footer: {
+                    Text("Only facts you approve are saved, and only on this iPhone. Swipe to delete one.")
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .screenBackground()
+            .navigationTitle("Coach style")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.fontWeight(.semibold) } }
+            .sheet(isPresented: $picker) { CoachPickerView(profile: profile) }
+            .sheet(item: $editing) { m in MemoryEditView(memory: m) }
+            .confirmationDialog("Clear everything \(p.name) remembers?", isPresented: $confirmClear, titleVisibility: .visible) {
+                Button("Clear all memory", role: .destructive) { memories.forEach(context.delete) }
+            } message: { Text("This can't be undone.") }
+        }
+    }
+
+    private func slider(_ title: String, _ low: String, _ high: String, _ value: Binding<Double>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.subheadline.weight(.semibold))
+            Slider(value: value, in: 0...1)
+            HStack { Text(low); Spacer(); Text(high) }.font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+struct MemoryEditView: View {
+    @Bindable var memory: CoachMemory
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form { TextField("Fact", text: $memory.text, axis: .vertical) }
+                .navigationTitle("Edit memory")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .presentationDetents([.medium])
+    }
+}
+
+/// Saves a workout the coach suggested: to My workouts, and optionally into this week.
+struct SaveCoachWorkoutView: View {
+    @State var draft: CoachWorkoutDraft
+    @Bindable var profile: UserProfile
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @State private var choice: Choice = .extra
+    @State private var replaceDayID: String?
+    @State private var saved = false
+
+    enum Choice: String, CaseIterable, Identifiable {
+        case extra, replace, saveOnly
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .extra: return "Add as an extra this week"
+            case .replace: return "Replace a plan day this week"
+            case .saveOnly: return "Just save it"
+            }
+        }
+        var detail: String {
+            switch self {
+            case .extra: return "Keeps your plan workouts as they are"
+            case .replace: return "Swaps one plan workout for this, this week only"
+            case .saveOnly: return "Start it from My workouts anytime"
+            }
+        }
+    }
+
+    var body: some View {
+        let plan = Coach.plan(in: context)
+        NavigationStack {
+            List {
+                Section {
+                    TextField("Name", text: $draft.name).font(.headline)
+                } header: { Text("Name") }
+                Section {
+                    ForEach($draft.items) { $item in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.exerciseID.flatMap { ExerciseLibrary.shared.exercise($0)?.name } ?? item.name)
+                                if item.exerciseID == nil {
+                                    Text("Saved as your own exercise").font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            Stepper(value: $item.sets, in: 1...10) { Text(item.summary).font(.subheadline).foregroundStyle(.secondary) }
+                                .fixedSize()
+                        }
+                    }
+                    .onDelete { draft.items.remove(atOffsets: $0) }
+                } header: {
+                    Text("\(draft.items.count) moves · about \(draft.minutes) min")
+                } footer: {
+                    Text("Matched to the exercise library where possible. Swipe to remove a move.")
+                }
+                Section("Saved to My workouts. Also add it to this week?") {
+                    ForEach(Choice.allCases) { c in
+                        Button { choice = c } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: choice == c ? "largecircle.fill.circle" : "circle")
+                                    .foregroundStyle(choice == c ? Color.brand : Color.secondary).font(.title3)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(c.title).foregroundStyle(.primary)
+                                    Text(c.detail).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                    if choice == .replace, let plan {
+                        Picker("Which workout?", selection: $replaceDayID) {
+                            Text("Pick one").tag(String?.none)
+                            ForEach(plan.days.filter { !$0.isActive }) { d in Text(d.name).tag(Optional(d.id)) }
+                        }
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .screenBackground()
+            .navigationTitle("Save as a workout")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { save() }.fontWeight(.semibold)
+                        .disabled(draft.items.isEmpty || (choice == .replace && replaceDayID == nil))
+                }
+            }
+            .onAppear { if replaceDayID == nil { replaceDayID = plan?.nextDay?.id } }
+        }
+    }
+
+    private func save() {
+        let routine = draft.save(in: context)
+        switch choice {
+        case .extra: WeekAdditions.add(.init(weekStart: WeekAdditions.weekStart, routineID: routine.id, replacesDayID: nil))
+        case .replace: WeekAdditions.add(.init(weekStart: WeekAdditions.weekStart, routineID: routine.id, replacesDayID: replaceDayID))
+        case .saveOnly: break
+        }
+        Haptics.success()
+        dismiss()
+    }
+}

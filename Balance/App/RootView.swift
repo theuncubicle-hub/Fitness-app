@@ -44,7 +44,7 @@ struct RootView: View {
     }
 }
 
-enum AppTab: Hashable { case today, food, move, progress, more }
+enum AppTab: Hashable { case today, workout, coach, nutrition, progress }
 
 /// Opens the coach from the "Ask Coach" button on any tab.
 @Observable
@@ -57,12 +57,31 @@ struct AskCoachButton: View {
     @Environment(CoachPresenter.self) private var coach
 
     var body: some View {
+        let p = CoachSettings.shared.persona
         Button { coach.isPresented = true } label: {
-            Label("Ask Coach", systemImage: "sparkles")
-                .font(.subheadline.weight(.semibold))
-                .labelStyle(.titleAndIcon)
+            HStack(spacing: 6) {
+                Image(p.headshot).resizable().scaledToFill().frame(width: 26, height: 26).clipShape(Circle())
+                    .background(p.tint, in: Circle())
+                Text("Ask \(p.name)").font(.subheadline.weight(.semibold))
+            }
         }
-        .accessibilityLabel("Ask Coach")
+        .accessibilityLabel("Ask \(p.name)")
+    }
+}
+
+/// Her initial in a circle; opens profile and settings.
+struct ProfileButton: View {
+    @Bindable var profile: UserProfile
+    @State private var show = false
+
+    var body: some View {
+        Button { show = true } label: {
+            Text(String(profile.name.prefix(1)).uppercased().ifEmpty("B"))
+                .font(.subheadline.weight(.bold)).foregroundStyle(.white)
+                .frame(width: 34, height: 34).background(Color.brand, in: Circle())
+        }
+        .accessibilityLabel("Profile and settings")
+        .sheet(isPresented: $show) { SettingsView(profile: profile, inSheet: true) }
     }
 }
 
@@ -94,6 +113,7 @@ struct MainTabs: View {
     @State private var presenter = WorkoutPresenter()
     @State private var coach = CoachPresenter()
     @State private var showAssessment = false
+    @State private var showCoachPicker = false
     @AppStorage("assessmentPrompted") private var assessmentPrompted = false
     @Environment(\.scenePhase) private var scenePhase
     @State private var showLogFood = false
@@ -106,25 +126,29 @@ struct MainTabs: View {
             TodayView(profile: profile, openTab: { tab = $0 })
                 .tabItem { Label("Today", systemImage: "circle.dashed.inset.filled") }
                 .tag(AppTab.today)
-            AddFoodView(day: Date().startOfDay, meal: Meal.now, asTab: true, profile: profile)
-                .tabItem { Label("Food", systemImage: "fork.knife") }
-                .tag(AppTab.food)
             TrainView(profile: profile)
-                .tabItem { Label("Move", systemImage: "figure.run") }
-                .tag(AppTab.move)
+                .tabItem { Label("Workout", systemImage: "dumbbell") }
+                .tag(AppTab.workout)
+            CoachChatView(profile: profile, asTab: true)
+                .tabItem { Label("Coach", systemImage: "bubble.left.and.text.bubble.right") }
+                .tag(AppTab.coach)
+            AddFoodView(day: Date().startOfDay, meal: Meal.now, asTab: true, profile: profile)
+                .tabItem { Label("Nutrition", systemImage: "fork.knife") }
+                .tag(AppTab.nutrition)
             ProgressScreen(profile: profile)
                 .tabItem { Label("Progress", systemImage: "chart.line.uptrend.xyaxis") }
                 .tag(AppTab.progress)
-            SettingsView(profile: profile)
-                .tabItem { Label("More", systemImage: "line.3.horizontal") }
-                .tag(AppTab.more)
         }
         .environment(presenter)
         .environment(coach)
         .sheet(isPresented: $coach.isPresented) {
-            CoachView(profile: profile, inSheet: true)
+            CoachChatView(profile: profile)
                 .environment(presenter)
                 .environment(coach)
+        }
+        .sheet(isPresented: $showCoachPicker) {
+            CoachPickerView(profile: profile, firstTime: true)
+                .interactiveDismissDisabled()
         }
         .onChange(of: presenter.isPresented) { _, showing in
             // Starting a workout from the coach: close the coach first, then open the workout.
@@ -174,6 +198,14 @@ struct MainTabs: View {
             if profile.assessment == nil && !assessmentPrompted {
                 assessmentPrompted = true
                 showAssessment = true
+            } else if !CoachSettings.shared.hasChosen {
+                showCoachPicker = true
+            }
+            Coach.repairPlan(profile: profile, context: context)
+        }
+        .onChange(of: showAssessment) { _, showing in
+            if !showing && !CoachSettings.shared.hasChosen {
+                Task { try? await Task.sleep(for: .milliseconds(500)); showCoachPicker = true }
             }
         }
         .onChange(of: watch.watchStartedWorkout) { _, started in
@@ -206,7 +238,7 @@ extension MainTabs {
             let id = Walking.suggested(data, assessment: profile.assessment, gear: gear)
             walkLaunch = WalkPrograms.program(id, level: profile.assessment?.level ?? .completeBeginner, gear: gear)
         case .workout:
-            if !activeWorkouts.isEmpty { presenter.isPresented = true } else { tab = .move }
+            if !activeWorkouts.isEmpty { presenter.isPresented = true } else { tab = .workout }
         }
     }
 }

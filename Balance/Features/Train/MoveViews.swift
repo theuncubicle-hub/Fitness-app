@@ -42,8 +42,14 @@ struct WeekPlanCard: View {
     @Bindable var profile: UserProfile
     var open: (PlanDay) -> Void
     var addExtra: () -> Void
+    var startRoutine: (Routine, String?) -> Void = { _, _ in }
     @Query(filter: #Predicate<Workout> { $0.endedAt != nil }, sort: \Workout.startedAt, order: .reverse)
     private var finished: [Workout]
+    @Query private var routines: [Routine]
+    /// Watches this week's extras and swaps so the card updates when they change.
+    @AppStorage("weekAdditions") private var additionsData = Data()
+
+    private func routine(_ id: UUID?) -> Routine? { id.flatMap { rid in routines.first { $0.id == rid } } }
 
     private var weekStart: Date {
         Calendar.current.dateInterval(of: .weekOfYear, for: Date())?.start ?? Date().startOfDay
@@ -53,6 +59,7 @@ struct WeekPlanCard: View {
     private var extras: Int { thisWeek.filter { $0.planDayID.isEmpty }.count }
 
     var body: some View {
+        let _ = additionsData
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("YOUR PLAN · \(plan.daysPerWeek) WORKOUTS A WEEK").font(.caption.weight(.bold)).foregroundStyle(.secondary)
@@ -62,7 +69,19 @@ struct WeekPlanCard: View {
             weekStrip
             Text(progressLine).font(.subheadline.weight(.semibold))
 
-            if let day = plan.nextDay {
+            if let day = plan.nextDay, let swap = routine(WeekAdditions.replacement(for: day.id)) {
+                Divider()
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("UP NEXT · SWAPPED THIS WEEK").font(.caption.weight(.bold)).foregroundStyle(Color.brand)
+                    Text(swap.name).font(.title3.weight(.bold))
+                    Text("Replaces \(day.name) this week · \(swap.items.count) moves").font(.subheadline).foregroundStyle(.secondary)
+                }
+                HStack(spacing: 8) {
+                    Button { startRoutine(swap, day.id) } label: { Text("Start \(swap.name)").frame(maxWidth: .infinity) }
+                        .buttonStyle(.primary)
+                    Button("Undo") { WeekAdditions.remove(routineID: swap.id) }.buttonStyle(.soft)
+                }
+            } else if let day = plan.nextDay {
                 Divider()
                 Button { open(day) } label: {
                     VStack(alignment: .leading, spacing: 3) {
@@ -75,7 +94,7 @@ struct WeekPlanCard: View {
                 }
                 .buttonStyle(.plain)
                 HStack(spacing: 8) {
-                    Button { open(day) } label: { Text("Start \(day.name)").frame(maxWidth: .infinity) }
+                    Button { open(day) } label: { Text("See workout").frame(maxWidth: .infinity) }
                         .buttonStyle(.primary)
                     Menu {
                         ForEach(plan.days) { d in
@@ -85,6 +104,16 @@ struct WeekPlanCard: View {
                         Text("All workouts").font(.headline).padding(.horizontal, 14).frame(minHeight: 54)
                             .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
+                }
+            }
+            ForEach(WeekAdditions.extras.compactMap { routine($0) }) { r in
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("EXTRA THIS WEEK").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+                        Text(r.name).font(.subheadline.weight(.semibold))
+                    }
+                    Spacer()
+                    Button("Start") { startRoutine(r, nil) }.buttonStyle(.soft)
                 }
             }
             Button(action: addExtra) {

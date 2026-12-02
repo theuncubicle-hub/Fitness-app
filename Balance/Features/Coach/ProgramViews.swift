@@ -65,8 +65,24 @@ struct ProgramCard: View {
 
 /// Preview of a planned session: warm-up, exercises with the why, cool-down, start.
 struct PlanDayView: View {
-    let day: PlanDay
+    let initialDay: PlanDay
     @Bindable var profile: UserProfile
+    @State private var reloaded: PlanDay?
+    @State private var short = false
+    private var day: PlanDay { reloaded ?? initialDay }
+
+    init(day: PlanDay, profile: UserProfile) {
+        self.initialDay = day
+        self.profile = profile
+    }
+
+    /// The 20-minute version: the first four exercises, two sets each.
+    private var shown: PlanDay {
+        guard short else { return day }
+        var d = day
+        d.items = Array(d.items.prefix(4)).map { var i = $0; i.sets = min(i.sets, 2); return i }
+        return d
+    }
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(WorkoutPresenter.self) private var presenter
@@ -81,11 +97,27 @@ struct PlanDayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(day.name).font(.largeTitle.weight(.bold))
+                    Text(day.name).font(.title.weight(.bold))
                     if !day.name.contains(day.focus) {
                         Text(day.focus).font(.headline).foregroundStyle(Color.brand)
                     }
                     Text(day.why).font(.subheadline).foregroundStyle(.secondary)
+                    let gear = gearNeeded(input)
+                    if !gear.isEmpty {
+                        FlowLayout(spacing: 6) {
+                            ForEach(gear, id: \.self) { g in
+                                Text(g).font(.caption.weight(.semibold)).padding(.horizontal, 10).padding(.vertical, 5)
+                                    .background(Color.card, in: Capsule())
+                            }
+                        }
+                    }
+                }
+                if !day.isActive && day.items.count > 4 {
+                    Picker("Length", selection: $short) {
+                        Text("Full").tag(false)
+                        Text("Short · about 20 min").tag(true)
+                    }
+                    .pickerStyle(.segmented)
                 }
 
                 let warm = ProgramEngine.warmUp(for: day, input: input)
@@ -95,7 +127,7 @@ struct PlanDayView: View {
                     }
                 }
 
-                ForEach(day.items) { item in itemCard(item, input: input) }
+                ForEach(shown.items) { item in itemCard(item, input: input) }
 
                 let cool = ProgramEngine.coolDown(for: day, input: input)
                 sessionRow(title: "Cool down after", subtitle: "\(minutes(cool)) min of gentle stretches", symbol: "wind") {
@@ -129,6 +161,18 @@ struct PlanDayView: View {
             Button("Open it") { presenter.isPresented = true }
             Button("Cancel", role: .cancel) {}
         }
+    }
+
+    /// Equipment this workout uses, from what she has.
+    private func gearNeeded(_ input: CoachInput) -> [String] {
+        let have = input.equipment
+        var out: [String] = []
+        for item in shown.items {
+            guard let c = CoachLibrary.shared.exercise(item.exerciseID),
+                  let group = c.equip.first(where: { g in g.allSatisfy { have.contains($0) || $0.isEmpty } }) else { continue }
+            for raw in group { if let label = EquipmentKind(rawValue: raw)?.label, !out.contains(label) { out.append(label) } }
+        }
+        return out
     }
 
     private func minutes(_ moves: [FlexMove]) -> Int {
@@ -177,8 +221,28 @@ struct PlanDayView: View {
                 Text(item.why).font(.subheadline)
                 Text("Choosing your weight").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 Text(item.weightTip).font(.subheadline)
-                if let info {
-                    Button("How to do it") { guide = info }.buttonStyle(.soft)
+                HStack(spacing: 8) {
+                    if let info {
+                        Button("How to do it") { guide = info }.buttonStyle(.soft)
+                    }
+                    if let c = coachEx {
+                        let swaps = Array(ProgramEngine.ranked(c.pattern, input: input, excluding: Set(day.items.map(\.exerciseID))).prefix(5))
+                        if !swaps.isEmpty {
+                            Menu {
+                                ForEach(swaps) { alt in
+                                    Button(ExerciseLibrary.shared.exercise(alt.id)?.name ?? alt.id) {
+                                        Coach.swap(dayID: day.id, itemID: item.id, to: alt.id, profile: profile, context: context)
+                                        reloaded = Coach.plan(in: context)?.days.first { $0.id == day.id }
+                                        Haptics.success()
+                                    }
+                                }
+                            } label: {
+                                Label("Swap", systemImage: "arrow.triangle.swap").font(.subheadline.weight(.semibold))
+                                    .padding(.horizontal, 14).frame(minHeight: 44)
+                                    .background(Color.brand.opacity(0.12), in: Capsule())
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -200,7 +264,7 @@ func prescription(_ item: PlanItem, coachEx: CoachExercise?, metric: Bool) -> St
 extension PlanDayView {
     private func start() {
         guard active.isEmpty else { showBusy = true; return }
-        Coach.startWorkout(day: day, in: context)
+        Coach.startWorkout(day: shown, in: context)
         Haptics.success()
         dismiss()
         presenter.isPresented = true

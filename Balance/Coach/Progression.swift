@@ -46,6 +46,49 @@ enum Coach {
         return plan
     }
 
+    /// Keeps her plan doable: applies her requested split once, and swaps out any exercise
+    /// that needs equipment she doesn't have (like chin-ups without a pull-up bar).
+    static func repairPlan(profile: UserProfile, context: ModelContext) {
+        guard let a = profile.assessment, var plan = plan(in: context) else { return }
+        let key = "targetedSplitApplied"
+        if a.usesTargetedSplit && a.targetDays == 3 && a.level != .advanced && !UserDefaults.standard.bool(forKey: key) {
+            UserDefaults.standard.set(true, forKey: key)
+            rebuildPlan(profile: profile, context: context)
+            return
+        }
+        let input = Coach.input(profile: profile, context: context)
+        let have = input.equipment.union([""])
+        var changed = false
+        for d in plan.days.indices {
+            for i in plan.days[d].items.indices {
+                let item = plan.days[d].items[i]
+                guard let c = CoachLibrary.shared.exercise(item.exerciseID), !c.isAvailable(with: have) else { continue }
+                let used = Set(plan.days[d].items.map(\.exerciseID))
+                let pattern = c.pattern
+                guard let alt = ProgramEngine.pick(pattern, input: input, excluding: used)
+                        ?? ProgramEngine.pick(ProgramEngine.fallbackPattern[pattern] ?? pattern, input: input, excluding: used) else { continue }
+                var swapped = ProgramEngine.makeItem(alt, input: input)
+                swapped.id = item.id
+                let oldName = ExerciseLibrary.shared.exercise(item.exerciseID)?.name ?? "that exercise"
+                swapped.lastChange = "Swapped in for \(oldName), since you don't have the equipment for it."
+                plan.days[d].items[i] = swapped
+                changed = true
+            }
+        }
+        if changed { save(plan, in: context) }
+    }
+
+    /// Swaps one exercise in her plan for another she picked.
+    static func swap(dayID: String, itemID: String, to exerciseID: String, profile: UserProfile, context: ModelContext) {
+        guard var plan = plan(in: context), let d = plan.days.firstIndex(where: { $0.id == dayID }),
+              let i = plan.days[d].items.firstIndex(where: { $0.id == itemID }),
+              let c = CoachLibrary.shared.exercise(exerciseID) else { return }
+        var item = ProgramEngine.makeItem(c, input: Coach.input(profile: profile, context: context))
+        item.id = itemID
+        plan.days[d].items[i] = item
+        save(plan, in: context)
+    }
+
     // MARK: Starting a planned workout
 
     @discardableResult
@@ -121,7 +164,8 @@ enum Coach {
                     let msg = "Solid holds. Your target is now \(item.repLow)–\(item.repHigh) seconds."
                     item.lastChange = msg
                     notes.append(CoachNote(title: "Longer holds: \(name)", body: msg, kind: "progress"))
-                } else if let next = coachEx.next, let nextName = ExerciseLibrary.shared.exercise(next)?.name {
+                } else if let next = coachEx.next, let nextName = ExerciseLibrary.shared.exercise(next)?.name,
+                          CoachLibrary.shared.exercise(next)?.isAvailable(with: Coach.input(profile: profile, context: context).equipment.union([""])) ?? false {
                     let msg = "\(item.repHigh) reps on every set means you're ready for a harder version: \(nextName). It's swapped in for next time."
                     let input = Coach.input(profile: profile, context: context)
                     if let nextEx = CoachLibrary.shared.exercise(next) {

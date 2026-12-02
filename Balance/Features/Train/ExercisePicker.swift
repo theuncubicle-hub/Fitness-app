@@ -243,6 +243,14 @@ struct ExercisePickerView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
+                if selected.isEmpty && !search.isEmpty {
+                    Button { showCreate = true } label: {
+                        Label("Can't find “\(search)”? Create it", systemImage: "plus.circle").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.soft)
+                    .padding(.horizontal, Metrics.gutter)
+                    .padding(.bottom, 8)
+                }
                 if !selected.isEmpty {
                     Button("Add \(selected.count) exercise\(selected.count == 1 ? "" : "s")") {
                         onDone(selected)
@@ -258,19 +266,21 @@ struct ExercisePickerView: View {
                     .presentationDetents([.large])
             }
             .sheet(isPresented: $showCreate) {
-                CreateExerciseView { id in selected.append(id) }
+                CreateExerciseView(initialName: search) { id in selected.append(id) }
             }
         }
     }
 }
 
 struct CreateExerciseView: View {
+    var initialName = ""
     var onCreated: (String) -> Void
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
-    @State private var muscle = "chest"
-    @State private var equipment = "dumbbell"
+    @State private var muscle = "glutes"
+    @State private var equipment = "body only"
+    @State private var notes = ""
 
     var body: some View {
         NavigationStack {
@@ -282,7 +292,13 @@ struct CreateExerciseView: View {
                 Picker("Equipment", selection: $equipment) {
                     ForEach(ExerciseLibrary.equipmentTypes, id: \.self) { Text($0.capitalized).tag($0) }
                 }
+                Section {
+                    TextField("How to do it, one step per line (optional)", text: $notes, axis: .vertical).lineLimit(3...8)
+                } footer: {
+                    Text("Your own exercises are marked as yours, separate from Balance's reviewed library.")
+                }
             }
+            .onAppear { if name.isEmpty { name = initialName.capitalized } }
             .scrollContentBackground(.hidden)
             .screenBackground()
             .navigationTitle("New exercise")
@@ -292,6 +308,7 @@ struct CreateExerciseView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         let ex = CustomExercise(name: name.trimmingCharacters(in: .whitespaces), muscle: muscle, equipment: equipment)
+                        ex.notes = notes
                         context.insert(ex)
                         onCreated(ex.id)
                         dismiss()
