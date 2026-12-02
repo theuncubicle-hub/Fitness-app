@@ -33,8 +33,29 @@ jobs:
           fi
           echo "::notice::Swift syntax OK ($(echo "$files" | wc -w) files)"
 
+  # Offline barcode list from USDA Branded Foods, built once on Linux and cached.
+  barcodes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore barcode database
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: barcodes.sqlite
+          key: barcodes-${{ hashFiles('ci/build_barcodes.py') }}
+      - name: Build barcode database (USDA Branded Foods)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: python3 ci/build_barcodes.py barcodes.sqlite
+      - uses: actions/upload-artifact@v4
+        with:
+          name: barcodes
+          path: barcodes.sqlite
+          retention-days: 3
+
   build:
-    needs: syntax
+    needs: [syntax, barcodes]
     # macos-26 and macos-15 share Xcode 26; use whichever has free machines.
     runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 10
@@ -47,6 +68,12 @@ jobs:
 
       - name: Report Xcode version
         run: echo "::notice title=Xcode in use::$(xcodebuild -version | tr '\n' ' ') SDK $(xcrun --sdk iphoneos --show-sdk-version)"
+
+      - name: Get barcode database
+        uses: actions/download-artifact@v4
+        with:
+          name: barcodes
+          path: Balance/Resources
 
       - name: Restore food database
         id: foods

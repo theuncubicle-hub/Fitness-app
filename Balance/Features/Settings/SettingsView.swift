@@ -92,6 +92,9 @@ struct SettingsView: View {
                     NavigationLink { ReminderSettingsView() } label: {
                         menuLabel("Reminders", value: "", symbol: "bell.badge")
                     }
+                    NavigationLink { BarcodeSettingsView() } label: {
+                        menuLabel("Barcodes", value: "", symbol: "barcode.viewfinder")
+                    }
                     NavigationLink { ThemeSettingsView() } label: {
                         menuLabel("Theme and colors", value: theme.mode == .automatic ? "Seasonal" : appearance.accent.label, symbol: "paintpalette")
                     }
@@ -393,5 +396,35 @@ enum DataExport {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("Balance export.json")
         try? data.write(to: url)
         return url
+    }
+}
+
+
+/// Settings › Barcodes: built-in offline list, optional online lookup.
+struct BarcodeSettingsView: View {
+    @AppStorage(BarcodeDatabase.onlineKey) private var online = false
+    @State private var count = 0
+
+    var body: some View {
+        Form {
+            Section {
+                Text(count > 0 ? "\(count.formatted()) US grocery products from the USDA, stored on your iPhone. Scans work offline and nothing is sent anywhere."
+                     : "The built-in list isn't in this build. Scans use online lookup.")
+                    .font(.subheadline)
+            } header: { Text("Built-in barcode list") }
+            Section {
+                Toggle("Also look up online", isOn: $online)
+            } footer: {
+                Text("If a barcode isn't in the built-in list, ask Open Food Facts, a free shared database. Only the barcode number is sent.")
+            }
+            Section {
+                Text("Not found? Snap the nutrition label or type it in. It's saved for next time.").font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .screenBackground()
+        .navigationTitle("Barcodes")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { count = await Task.detached { BarcodeDatabase.shared.count }.value }
     }
 }

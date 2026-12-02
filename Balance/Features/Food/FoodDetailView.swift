@@ -171,10 +171,15 @@ struct FoodDetailView: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Nutrition").font(.headline).padding(.bottom, 6)
-            detailRow("Fiber", food.fiber * multiplier, "g")
-            detailRow("Sugar", food.sugar * multiplier, "g")
-            detailRow("Sodium", food.sodiumMg * multiplier, "mg")
-            if food.source == .usda {
+            detailRow("Fiber", food.unknown.contains("fiber") ? nil : food.fiber * multiplier, "g")
+            detailRow("Sugar", food.unknown.contains("sugar") ? nil : food.sugar * multiplier, "g")
+            detailRow("Sodium", food.unknown.contains("sodium") ? nil : food.sodiumMg * multiplier, "mg")
+            if !food.unknown.isEmpty {
+                Text("— means the label didn't list it.").font(.caption2).foregroundStyle(.tertiary).padding(.top, 6)
+            }
+            if food.key.hasPrefix("upc-") {
+                Text("Source: USDA Branded Foods (from the product's label, stored on your iPhone)").font(.caption2).foregroundStyle(.tertiary).padding(.top, 8)
+            } else if food.source == .usda {
                 Text("Source: USDA FoodData Central").font(.caption2).foregroundStyle(.tertiary).padding(.top, 8)
             } else if food.source == .barcode {
                 Text("Source: Open Food Facts (shared online database; numbers can be wrong)").font(.caption2).foregroundStyle(.tertiary).padding(.top, 8)
@@ -197,11 +202,11 @@ struct FoodDetailView: View {
         .card(padding: 14)
     }
 
-    private func detailRow(_ name: String, _ value: Double, _ unit: String) -> some View {
+    private func detailRow(_ name: String, _ value: Double?, _ unit: String) -> some View {
         HStack {
             Text(name).font(.subheadline)
             Spacer()
-            Text("\(unit == "mg" ? value.whole : value.clean) \(unit)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+            Text(value.map { "\(unit == "mg" ? $0.whole : $0.clean) \(unit)" } ?? "—").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
         }
         .padding(.vertical, 7)
     }

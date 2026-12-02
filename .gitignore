@@ -9,6 +9,8 @@ BalanceWidgets/*.entitlements
 
 # Built in the cloud from USDA data
 Balance/Resources/foods.json
+Balance/Resources/barcodes.sqlite
+barcodes.sqlite
 
 # Xcode build output
 build/

@@ -94,8 +94,19 @@ struct BarcodeLookupView: View {
         Haptics.tap()
         // Already saved on the phone?
         let key = "barcode-\(code)"
-        if let item = try? context.fetch(FetchDescriptor<FoodItem>(predicate: #Predicate { $0.key == key })).first {
+        let localKey = "upc-\(code)"
+        if let item = try? context.fetch(FetchDescriptor<FoodItem>(predicate: #Predicate { $0.key == key || $0.key == localKey })).first {
             onFound(FoodDraft(item))
+            return
+        }
+        // Built-in USDA list: offline, nothing leaves the phone.
+        if let food = BarcodeDatabase.shared.lookup(code) {
+            onFound(food)
+            return
+        }
+        guard BarcodeDatabase.onlineAllowed || !BarcodeDatabase.shared.isAvailable else {
+            status = .failed(code, "This barcode isn't in Balance's built-in list. Snap the nutrition label or type it in, and it's saved for next time. (You can also turn on online lookup in Settings › Barcodes.)")
+            Haptics.warning()
             return
         }
         status = .looking(code)

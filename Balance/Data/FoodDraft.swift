@@ -19,6 +19,8 @@ struct FoodDraft: Identifiable, Hashable {
     var sugar: Double = 0
     var sodiumMg: Double = 0
     var portions: [Portion] = []
+    /// Nutrients the source didn't list ("fiber", "sugar", "sodium"…). Shown as — instead of 0.
+    var unknown: Set<String> = []
 
     var id: String { key }
 
@@ -36,6 +38,7 @@ struct FoodDraft: Identifiable, Hashable {
                   baseLabel: item.baseLabel, baseGrams: item.baseGrams, kcal: item.kcal, protein: item.protein,
                   carbs: item.carbs, fat: item.fat, fiber: item.fiber, sugar: item.sugar, sodiumMg: item.sodiumMg,
                   portions: item.portions)
+        unknown = item.unknownNutrients
     }
 
     /// Serving choices shown in the picker.
@@ -63,6 +66,7 @@ struct FoodDraft: Identifiable, Hashable {
         item.kcal = kcal; item.protein = protein; item.carbs = carbs; item.fat = fat
         item.fiber = fiber; item.sugar = sugar; item.sodiumMg = sodiumMg
         item.portions = portions
+        item.unknownNutrients = unknown
         return item
     }
 }
@@ -90,5 +94,6 @@ extension FoodEntry {
         fiber = food.fiber * multiplier
         sugar = food.sugar * multiplier
         sodiumMg = food.sodiumMg * multiplier
+        unknownNutrients = food.unknown
     }
 }

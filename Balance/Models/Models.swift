@@ -131,6 +131,7 @@ final class FoodItem {
     var sugar: Double = 0
     var sodiumMg: Double = 0
     var portionsData: Data?
+    var unknownRaw: String = ""
     var lastUsed: Date = Date.distantPast
     var useCount: Int = 0
     var isFavorite: Bool = false
@@ -178,6 +179,7 @@ final class FoodEntry {
     var fiber: Double = 0
     var sugar: Double = 0
     var sodiumMg: Double = 0
+    var unknownRaw: String = ""
     /// Set for drinks: coffee, soda, energy, alcohol, tea, juice, milk. Empty for food.
     var drinkKind: String = ""
     var caffeineMg: Double = 0
@@ -475,4 +477,19 @@ final class BodyMeasurement {
     var rightThighCm: Double?
 
     init(date: Date = Date()) { self.date = date }
+}
+
+
+extension FoodItem {
+    var unknownNutrients: Set<String> {
+        get { Set(unknownRaw.split(separator: ",").map(String.init)) }
+        set { unknownRaw = newValue.sorted().joined(separator: ",") }
+    }
+}
+
+extension FoodEntry {
+    var unknownNutrients: Set<String> {
+        get { Set(unknownRaw.split(separator: ",").map(String.init)) }
+        set { unknownRaw = newValue.sorted().joined(separator: ",") }
+    }
 }
