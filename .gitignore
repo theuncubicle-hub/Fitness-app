@@ -6,6 +6,8 @@ Balance/*.entitlements
 BalanceWatch/*.entitlements
 BalanceWidgets/Info.plist
 BalanceWidgets/*.entitlements
+BalanceWatchWidgets/Info.plist
+BalanceWatchWidgets/*.entitlements
 
 # Built in the cloud from USDA data
 Balance/Resources/foods.json

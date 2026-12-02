@@ -72,11 +72,14 @@ targets:
     sources:
       - path: BalanceWatch
       - path: Shared
+    dependencies:
+      - target: BalanceWatchWidgets
     entitlements:
       path: BalanceWatch/BalanceWatch.entitlements
       properties:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
+        com.apple.security.application-groups: [group.com.theuncubicle.fitness]
     info:
       path: BalanceWatch/Info.plist
       properties:
@@ -121,5 +124,30 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.theuncubicle.fitness.widgets
         TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
+
+  # Watch-face complication: water today.
+  BalanceWatchWidgets:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - path: BalanceWatchWidgets
+    entitlements:
+      path: BalanceWatchWidgets/BalanceWatchWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.theuncubicle.fitness]
+    info:
+      path: BalanceWatchWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Balance
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.theuncubicle.fitness.watchkitapp.widgets
+        TARGETED_DEVICE_FAMILY: "4"
         CODE_SIGN_STYLE: Automatic
         SKIP_INSTALL: YES

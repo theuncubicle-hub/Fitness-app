@@ -1,6 +1,9 @@
 import Foundation
 import Observation
 import WatchConnectivity
+#if os(watchOS)
+import WidgetKit
+#endif
 
 /// Water between iPhone and Apple Watch. The watch sends "+8 oz" (queued, so it arrives even if the phone is asleep);
 /// the phone sends back today's total and goal.
@@ -9,8 +12,8 @@ final class WaterLink: NSObject, WCSessionDelegate {
     static let shared = WaterLink()
 
     /// Watch side: today's total and goal in fluid ounces.
-    private(set) var todayOz: Double = 0
-    private(set) var goalOz: Double = 64
+    private(set) var todayOz: Double = 0 { didSet { saveForComplication() } }
+    private(set) var goalOz: Double = 64 { didSet { saveForComplication() } }
     private var day = Date()
 
     /// Phone side: called when the watch adds water.
@@ -48,6 +51,17 @@ final class WaterLink: NSObject, WCSessionDelegate {
             self.goalOz = ctx["waterGoal"] as? Double ?? 64
             self.day = Date()
         }
+    }
+
+    /// Watch: hand today's water to the watch-face complication.
+    private func saveForComplication() {
+        #if os(watchOS)
+        guard let d = UserDefaults(suiteName: "group.com.theuncubicle.fitness") else { return }
+        d.set(todayOz, forKey: "watchWaterOz")
+        d.set(goalOz, forKey: "watchWaterGoal")
+        d.set(Date().timeIntervalSince1970, forKey: "watchWaterDate")
+        WidgetCenter.shared.reloadTimelines(ofKind: "BalanceWatchWater")
+        #endif
     }
 
     // MARK: WCSessionDelegate
