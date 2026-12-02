@@ -18,6 +18,7 @@ struct BalanceApp: App {
         WatchLink.shared.activate()
         WorkoutRemote.setUp(container)
         Reminders.setUp(container)
+        WaterSync.setUp(container)
         UNUserNotificationCenter.current().delegate = NotificationGate.shared
         FoodDatabase.shared.loadIfNeeded()
         // Wake for new steps (even in the background) so the widgets stay current.

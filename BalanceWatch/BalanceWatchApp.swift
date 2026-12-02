@@ -13,6 +13,8 @@ final class WatchDelegate: NSObject, WKApplicationDelegate {
 struct BalanceWatchApp: App {
     @WKApplicationDelegateAdaptor(WatchDelegate.self) private var delegate
 
+    init() { WaterLink.shared.activate() }
+
     var body: some Scene {
         WindowGroup {
             NavigationStack {
@@ -45,6 +47,7 @@ struct StartView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 10) {
+                WaterCard()
                 startButton("Strength", symbol: "dumbbell.fill", activity: .traditionalStrengthTraining)
                 startButton("Functional", symbol: "figure.cross.training", activity: .functionalStrengthTraining)
                 startButton("Cardio", symbol: "figure.mixed.cardio", activity: .mixedCardio)
@@ -200,5 +203,33 @@ extension TimeInterval {
         let t = Int(self)
         return t >= 3600 ? String(format: "%d:%02d:%02d", t / 3600, (t % 3600) / 60, t % 60)
                          : String(format: "%02d:%02d", t / 60, t % 60)
+    }
+}
+
+
+/// Water on the watch: today's total, centered, and a big + 8 oz button.
+struct WaterCard: View {
+    private let water = WaterLink.shared
+    private let blue = Color(red: 0.23, green: 0.56, blue: 0.85)
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text("WATER").font(.caption2.weight(.bold)).foregroundStyle(Color(red: 0.56, green: 0.78, blue: 1)).tracking(0.5)
+            Text("\(Int(water.todayOz)) oz").font(.system(.title2, design: .rounded).weight(.bold))
+            Text("of \(Int(water.goalOz)) oz").font(.caption2).foregroundStyle(.secondary)
+            Button {
+                water.add(8)
+                WKInterfaceDevice.current().play(.success)
+            } label: {
+                Text("+ 8 oz").font(.headline).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(blue)
+            .padding(.top, 6)
+            .accessibilityLabel("Add 8 ounces of water")
+        }
+        .frame(maxWidth: .infinity)
+        .multilineTextAlignment(.center)
+        .padding(.vertical, 6)
     }
 }

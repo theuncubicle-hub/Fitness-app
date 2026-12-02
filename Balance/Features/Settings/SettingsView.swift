@@ -180,6 +180,8 @@ extension String {
 
 struct NutritionSettingsView: View {
     @Bindable var profile: UserProfile
+    @AppStorage(NoNumbers.key) private var noNumbers = false
+    @AppStorage(GroceryPrices.showKey) private var pricesOn = true
     @Query(sort: \WeightEntry.date, order: .reverse) private var weights: [WeightEntry]
     private var targets: DailyTargets { DailyTargets.make(profile: profile, currentWeightKg: weights.first?.kg) }
 
@@ -193,6 +195,16 @@ struct NutritionSettingsView: View {
                 LabeledContent("Protein", value: "\(targets.proteinG) g")
                 LabeledContent("Carbs", value: "\(targets.carbsG) g")
                 LabeledContent("Fat", value: "\(targets.fatG) g")
+            }
+            Section {
+                Toggle("Show grocery prices", isOn: $pricesOn)
+            } footer: {
+                Text("Meal plans show typical US grocery prices as estimates. Tap any price on your grocery list to set your own.")
+            }
+            Section {
+                Toggle("No-numbers mode", isOn: $noNumbers)
+            } footer: {
+                Text("Hides calories and grams everywhere, including what your coach says. Today shows hand portions instead: a palm of protein, a fist of veggies, a cupped hand of carbs, a thumb of fats.")
             }
             Section {
                 Toggle("Add exercise calories to budget", isOn: $profile.addExerciseCalories)

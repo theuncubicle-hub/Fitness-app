@@ -143,9 +143,11 @@ struct FoodDetailView: View {
         return HStack(spacing: 18) {
             ZStack {
                 MacroDonut(protein: p * 4 / energy, carbs: c * 4 / energy, fat: f * 9 / energy)
-                VStack(spacing: 0) {
-                    Text(kcal.whole).font(.number(24, weight: .bold)).contentTransition(.numericText())
-                    Text("cal").font(.caption).foregroundStyle(.secondary)
+                if !NoNumbers.isOn {
+                    VStack(spacing: 0) {
+                        Text(kcal.whole).font(.number(24, weight: .bold)).contentTransition(.numericText())
+                        Text("cal").font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
             .frame(width: 104, height: 104)

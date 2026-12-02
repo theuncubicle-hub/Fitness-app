@@ -172,7 +172,7 @@ final class CoachChat {
                     model = existing
                 } else {
                     let remembered = memories.isEmpty ? "" : "\n\nThings the user asked you to remember:\n- " + memories.joined(separator: "\n- ")
-                    model = LanguageModelSession(instructions: Self.instructions + "\n\n" + style + "\n\nWhat you know about the user:\n" + contextText + remembered + recentConversation)
+                    model = LanguageModelSession(instructions: Self.instructions + "\n\n" + style + "\n\nWhat you know about the user:\n" + contextText + remembered + recentConversation + (NoNumbers.isOn ? "\n\n" + NoNumbers.coachRule : ""))
                     session = model
                 }
                 do {

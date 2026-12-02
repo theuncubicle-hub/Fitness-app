@@ -176,3 +176,49 @@ struct CompleteSetIntent: LiveActivityIntent {
         return .result()
     }
 }
+
+
+/// Today's water for the widget. The app writes it; the widget's "+ Cup" adds to `pendingOz`, which the app imports.
+enum WaterShare {
+    static let todayKey = "waterTodayOz", goalKey = "waterGoalOz", dateKey = "waterDate", pendingKey = "waterPendingOz"
+
+    static var today: Double {
+        let d = AppGroup.defaults
+        let date = Date(timeIntervalSince1970: d.double(forKey: dateKey))
+        return Calendar.current.isDateInToday(date) ? d.double(forKey: todayKey) : 0
+    }
+    static var goal: Double { let g = AppGroup.defaults.double(forKey: goalKey); return g > 0 ? g : 64 }
+
+    static func write(today: Double, goal: Double) {
+        let d = AppGroup.defaults
+        d.set(today, forKey: todayKey)
+        d.set(goal, forKey: goalKey)
+        d.set(Date().timeIntervalSince1970, forKey: dateKey)
+    }
+
+    /// Takes water added from the widget since the app last looked.
+    static func takePending() -> Double {
+        let d = AppGroup.defaults
+        let v = d.double(forKey: pendingKey)
+        d.set(0, forKey: pendingKey)
+        return v
+    }
+}
+
+/// "+ Cup" on the water widget: adds 8 oz without opening the app.
+struct AddWaterIntent: AppIntent {
+    static let title: LocalizedStringResource = "Add a cup of water"
+    static let description = IntentDescription("Logs 8 oz of water in Balance.")
+
+    @Parameter(title: "Ounces", default: 8) var ounces: Double
+
+    init() {}
+    init(ounces: Double) { self.ounces = ounces }
+
+    func perform() async throws -> some IntentResult {
+        let d = AppGroup.defaults
+        d.set(d.double(forKey: WaterShare.pendingKey) + ounces, forKey: WaterShare.pendingKey)
+        WaterShare.write(today: WaterShare.today + ounces, goal: WaterShare.goal)
+        return .result()
+    }
+}

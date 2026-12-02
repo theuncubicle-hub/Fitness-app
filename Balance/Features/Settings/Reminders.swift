@@ -1,6 +1,7 @@
 import SwiftData
 import SwiftUI
 import UserNotifications
+import WidgetKit
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -243,9 +244,52 @@ enum CoachMemoryText {
     }
 }
 
-/// Re-plans water (and the rest) after she logs water.
+/// Re-plans water (and the rest) after she logs water, and updates the widget and Watch.
 enum WaterReminders {
-    @MainActor static func refresh() { Reminders.scheduleSoon() }
+    @MainActor static func refresh() {
+        Reminders.scheduleSoon()
+        WaterSync.publish()
+    }
+}
+
+/// Keeps the water widget and the Watch in step with the app.
+@MainActor
+enum WaterSync {
+    private static var container: ModelContainer?
+
+    static func setUp(_ container: ModelContainer) {
+        self.container = container
+        WaterLink.shared.onAdd = { oz, at in
+            add(oz, at: at)
+        }
+        WaterLink.shared.activate()
+    }
+
+    /// Brings in water added from the widget.
+    static func importPending() {
+        let oz = WaterShare.takePending()
+        if oz > 0 { add(oz, at: Date()) } else { publish() }
+    }
+
+    static func add(_ oz: Double, at date: Date) {
+        guard let context = container?.mainContext else { return }
+        context.insert(WaterEntry(oz: oz, date: date))
+        try? context.save()
+        Reminders.scheduleSoon()
+        publish()
+    }
+
+    static func publish() {
+        guard let context = container?.mainContext else { return }
+        let start = Date().startOfDay
+        let total = ((try? context.fetch(FetchDescriptor<WaterEntry>(predicate: #Predicate { $0.date >= start }))) ?? []).reduce(0) { $0 + $1.oz }
+        let profile = try? context.fetch(FetchDescriptor<UserProfile>()).first
+        let weight = (try? context.fetch(FetchDescriptor<WeightEntry>(sortBy: [SortDescriptor(\.date, order: .reverse)])).first?.kg) ?? profile?.startWeightKg
+        let goal = WaterGoal.oz(weightKg: weight)
+        WaterShare.write(today: total, goal: goal)
+        WidgetCenter.shared.reloadTimelines(ofKind: "BalanceWater")
+        WaterLink.shared.publish(todayOz: total, goalOz: goal)
+    }
 }
 
 /// Settings › Reminders.

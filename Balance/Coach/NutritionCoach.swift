@@ -94,11 +94,22 @@ enum NutritionCoach {
         var createdAt = Date()
         var days: [[String]]
         var checked: Set<String> = []
+        /// Meal type for each slot of a day (breakfast, lunch, dinner, snack).
+        var slots: [String]?
+        /// "day:slot" pairs she locked so Rebuild keeps them.
+        var locked: Set<String>?
         static let storeKey = "mealPlan"
+
+        var slotTypes: [String] {
+            if let slots { return slots }
+            let n = days.first?.count ?? 3
+            return Array(["breakfast", "lunch", "dinner", "snack"].prefix(n))
+        }
     }
 
-    static func makeMealPlan(days: Int, calories: Int, assessment: Assessment?) -> MealPlan {
+    static func makeMealPlan(days: Int, calories: Int, assessment: Assessment?, keeping old: MealPlan? = nil) -> MealPlan {
         let pool = CoachLibrary.shared.meals.filter { $0.fits(assessment) }
+        let tight = assessment?.budget == .tight || GroceryPrices.weeklyBudget > 0
         let snacks = (assessment?.mealsPerDay ?? 3) >= 4
         var uses: [String: Int] = [:]
         var plan: [[String]] = []
@@ -108,10 +119,15 @@ enum NutritionCoach {
             var today: [String] = []
             for (type, share) in shares {
                 let target = Double(calories) * share * scale
+                let d = plan.count, slot = today.count
+                if let old, old.locked?.contains("\(d):\(slot)") == true, d < old.days.count, slot < old.days[d].count {
+                    today.append(old.days[d][slot]); uses[old.days[d][slot], default: 0] += 1
+                    continue
+                }
                 let options = pool.filter { $0.types.contains(type) && !today.contains($0.id) }
                 let best = options.sorted { lhs, rhs in
-                    let l = abs(lhs.kcal - target) / 100 + Double(uses[lhs.id, default: 0]) * 2
-                    let r = abs(rhs.kcal - target) / 100 + Double(uses[rhs.id, default: 0]) * 2
+                    let l = abs(lhs.kcal - target) / 100 + Double(uses[lhs.id, default: 0]) * 2 + (tight ? GroceryPrices.cost(lhs) / 2 : 0)
+                    let r = abs(rhs.kcal - target) / 100 + Double(uses[rhs.id, default: 0]) * 2 + (tight ? GroceryPrices.cost(rhs) / 2 : 0)
                     if l == r { return lhs.id < rhs.id }
                     return l < r
                 }.first
@@ -122,7 +138,7 @@ enum NutritionCoach {
             }
             plan.append(today)
         }
-        return MealPlan(days: plan)
+        return MealPlan(days: plan, slots: shares.map(\.0), locked: old?.locked)
     }
 
     struct GroceryItem: Identifiable, Hashable {

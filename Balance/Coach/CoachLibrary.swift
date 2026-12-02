@@ -149,6 +149,16 @@ struct MealIdea: Codable, Identifiable, Hashable {
     let budget: Bool
     let ing: [MealIngredient]
     let steps: [String]
+    /// Hands-on minutes and hands-off cooking minutes.
+    var prep: Int?
+    var cook: Int?
+    /// What it cooks in: oven, stove, slow, fridge or none.
+    var heat: String?
+    var makeAhead: Bool?
+    var freezes: Bool?
+
+    var handsOn: Int { prep ?? minutes }
+    var cooking: Int { cook ?? 0 }
 
     func fits(_ a: Assessment?) -> Bool {
         guard let a else { return true }

@@ -218,7 +218,7 @@ struct MainTabs: View {
         .onOpenURL { url in if let route = AppRoute(url: url) { open(route) } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, let route = WidgetSync.takePendingRoute() { open(route); return }
-            if phase == .active { showGreetingIfDue(); Reminders.scheduleSoon() }
+            if phase == .active { WaterSync.importPending(); showGreetingIfDue(); Reminders.scheduleSoon() }
         }
         .onAppear {
             if profile.assessment == nil && !assessmentPrompted {

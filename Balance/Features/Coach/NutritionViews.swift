@@ -1,33 +1,44 @@
 import SwiftData
 import SwiftUI
 
-/// A meal idea: macros, ingredients, steps, and one-tap logging.
+/// A recipe: servings, cost, times, ingredients, steps, one-tap logging and Add to plan.
 struct MealIdeaView: View {
     let meal: MealIdea
+    var plan: NutritionCoach.MealPlan? = nil
+    var savePlan: ((NutritionCoach.MealPlan) -> Void)? = nil
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var mealSlot: Meal = .now
     @State private var logged = false
+    @State private var servings = 1
+    @State private var addToPlan = false
 
     var body: some View {
+        let k = Double(servings)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text(meal.name).font(.title2.weight(.bold))
                 HStack(spacing: 20) {
-                    StatValue(value: "\(Int(meal.kcal))", caption: "Calories")
-                    StatValue(value: "\(Int(meal.protein))g", caption: "Protein")
-                    StatValue(value: "\(Int(meal.carbs))g", caption: "Carbs")
-                    StatValue(value: "\(Int(meal.fat))g", caption: "Fat")
+                    if NoNumbers.isOn {
+                        StatValue(value: "\(meal.minutes) min", caption: "Time")
+                    } else {
+                        StatValue(value: "\(Int(meal.kcal))", caption: "Calories")
+                        StatValue(value: "\(Int(meal.protein))g", caption: "Protein")
+                        StatValue(value: "\(meal.minutes) min", caption: "Time")
+                    }
+                    if GroceryPrices.isOn { StatValue(value: GroceryPrices.money(GroceryPrices.cost(meal)), caption: "Per serving") }
                 }
                 .card()
-                Label("\(meal.minutes) minutes · \(Int(meal.fiber)) g fiber", systemImage: "clock").font(.subheadline).foregroundStyle(.secondary)
+                Text(timing).font(.subheadline).foregroundStyle(.secondary)
+                Stepper("Servings: \(servings)", value: $servings, in: 1...12).card(padding: 12)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Ingredients").font(.headline)
                     ForEach(meal.ing, id: \.self) { i in
+                        let q = i.q * k
                         HStack {
                             Text(i.n).font(.subheadline)
                             Spacer()
-                            Text("\(i.q == i.q.rounded() ? String(Int(i.q)) : i.q.clean) \(i.u)").font(.subheadline).foregroundStyle(.secondary)
+                            Text("\(q == q.rounded() ? String(Int(q)) : q.formatted(.number.precision(.fractionLength(0...2)))) \(i.u)").font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -42,20 +53,25 @@ struct MealIdeaView: View {
                     }
                 }
                 .card()
-                Text("Nutrition is an estimate. Brands and portions vary.").font(.caption).foregroundStyle(.secondary)
+                Text("Nutrition and prices are estimates. Brands, portions and stores vary.").font(.caption).foregroundStyle(.secondary)
                 Picker("Meal", selection: $mealSlot) {
                     ForEach(Meal.allCases) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                Button(logged ? "Logged" : "Log to \(mealSlot.label)") {
-                    let draft = FoodDraft(key: "meal-\(meal.id)", name: meal.name, source: .custom, baseLabel: "1 serving", baseGrams: nil,
-                                          kcal: meal.kcal, protein: meal.protein, carbs: meal.carbs, fat: meal.fat, fiber: meal.fiber)
-                    FoodLog.log(draft, multiplier: 1, amountLabel: "1 serving", meal: mealSlot, day: Date(), in: context)
-                    Haptics.success()
+                Button(logged ? "Logged" : "Log 1 serving to \(mealSlot.label)") {
+                    Self.log(meal, servings: 1, meal: mealSlot, in: context)
                     logged = true
                 }
                 .buttonStyle(.primary)
                 .disabled(logged)
+                if let plan, savePlan != nil {
+                    Button("Add to my plan") { addToPlan = true }.buttonStyle(.soft).frame(maxWidth: .infinity)
+                        .confirmationDialog("Add to which day?", isPresented: $addToPlan) {
+                            ForEach(plan.days.indices, id: \.self) { d in
+                                Button(dayName(d, plan)) { add(to: d, plan) }
+                            }
+                        }
+                }
             }
             .padding(Metrics.gutter)
         }
@@ -63,112 +79,38 @@ struct MealIdeaView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
     }
-}
 
-/// A few days of meals that fit her budget, with a grocery list.
-struct MealPlanView: View {
-    @Bindable var profile: UserProfile
-    @Environment(\.modelContext) private var context
-    @Query(filter: #Predicate<StoredDoc> { $0.key == "mealPlan" }) private var docs: [StoredDoc]
-    @Query(sort: \WeightEntry.date, order: .reverse) private var weights: [WeightEntry]
-    @State private var days = 5
-    @State private var tab = 0
-    @State private var meal: MealIdea?
-
-    private var plan: NutritionCoach.MealPlan? {
-        docs.first.flatMap { try? JSONDecoder().decode(NutritionCoach.MealPlan.self, from: $0.data) }
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                if let plan {
-                    Picker("View", selection: $tab) {
-                        Text("Meals").tag(0)
-                        Text("Grocery list").tag(1)
-                    }
-                    .pickerStyle(.segmented)
-                    if tab == 0 { mealsList(plan) } else { groceries(plan) }
-                    Button("Make a new plan") { build() }.buttonStyle(.soft).frame(maxWidth: .infinity)
-                } else {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Plan your meals").font(.title3.weight(.bold))
-                        Text("Balance picks simple meals that fit your calories, protein and food preferences, then builds a grocery list.")
-                            .font(.subheadline).foregroundStyle(.secondary)
-                        PickerCard(title: "How many days?", options: [3, 5, 7], label: { "\($0) days" }, selection: $days)
-                        Button("Build my meal plan") { build() }.buttonStyle(.primary)
-                    }
-                    .card()
-                }
-            }
-            .padding(Metrics.gutter)
+    private var timing: String {
+        var bits = ["\(meal.handsOn) min hands-on"]
+        if meal.cooking > 0 {
+            let where_ = meal.heat == "oven" ? "in the oven" : meal.heat == "slow" ? "in the slow cooker" : meal.heat == "fridge" ? "chilling" : "cooking"
+            bits.append(meal.cooking >= 60 ? "\(meal.cooking / 60) hr \(where_)" : "\(meal.cooking) min \(where_)")
         }
-        .screenBackground()
-        .navigationTitle("Meal plan")
-        .sheet(item: $meal) { m in NavigationStack { MealIdeaView(meal: m) } }
+        if meal.makeAhead == true { bits.append("make ahead") }
+        if meal.freezes == true { bits.append("freezes well") }
+        return bits.joined(separator: " · ")
     }
 
-    private func build() {
-        let t = DailyTargets.make(profile: profile, currentWeightKg: weights.first?.kg)
-        let p = NutritionCoach.makeMealPlan(days: plan?.days.count ?? days, calories: t.calories, assessment: profile.assessment)
-        DocStore.save(p, key: NutritionCoach.MealPlan.storeKey, in: context)
-        try? context.save()
-        Haptics.success()
+    private func dayName(_ d: Int, _ plan: NutritionCoach.MealPlan) -> String {
+        (Calendar.current.date(byAdding: .day, value: d, to: plan.createdAt.startOfDay) ?? Date()).formatted(.dateTime.weekday(.wide))
     }
 
-    private func mealsList(_ plan: NutritionCoach.MealPlan) -> some View {
-        ForEach(Array(plan.days.enumerated()), id: \.offset) { i, ids in
-            let meals = ids.compactMap { id in CoachLibrary.shared.meals.first { $0.id == id } }
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("Day \(i + 1)").font(.headline)
-                    Spacer()
-                    Text("\(Int(meals.reduce(0) { $0 + $1.kcal })) cal · \(Int(meals.reduce(0) { $0 + $1.protein })) g protein")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                ForEach(meals) { m in
-                    Button { meal = m } label: {
-                        HStack {
-                            Text(m.name).font(.subheadline).foregroundStyle(.primary)
-                            Spacer()
-                            Text("\(Int(m.kcal))").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 2)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .card()
-        }
-    }
-
-    private func groceries(_ plan: NutritionCoach.MealPlan) -> some View {
-        ForEach(NutritionCoach.groceryList(plan)) { section in
-            VStack(alignment: .leading, spacing: 8) {
-                Text(NutritionCoach.aisleName(section.aisle)).font(.headline)
-                ForEach(section.items) { item in
-                    let done = plan.checked.contains(item.id)
-                    Button { toggle(item.id, plan: plan) } label: {
-                        HStack {
-                            Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(done ? Color.positive : Color.secondary)
-                            Text(item.name).font(.subheadline).strikethrough(done).foregroundStyle(done ? Color.secondary : Color.primary)
-                            Spacer()
-                            Text(NutritionCoach.quantityText(item)).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .card()
-        }
-    }
-
-    private func toggle(_ id: String, plan: NutritionCoach.MealPlan) {
+    private func add(to d: Int, _ plan: NutritionCoach.MealPlan) {
         var p = plan
-        p.checked.toggle(id)
-        DocStore.save(p, key: NutritionCoach.MealPlan.storeKey, in: context)
-        try? context.save()
+        let types = p.slotTypes
+        let slot = types.firstIndex { meal.types.contains($0) } ?? min(2, types.count - 1)
+        guard d < p.days.count, slot < p.days[d].count else { return }
+        p.days[d][slot] = meal.id
+        savePlan?(p)
+        Haptics.success()
+        dismiss()
+    }
+
+    static func log(_ meal: MealIdea, servings: Double, meal slot: Meal, in context: ModelContext) {
+        let draft = FoodDraft(key: "meal-\(meal.id)", name: meal.name, source: .custom, baseLabel: "1 serving", baseGrams: nil,
+                              kcal: meal.kcal, protein: meal.protein, carbs: meal.carbs, fat: meal.fat, fiber: meal.fiber)
+        FoodLog.log(draft, multiplier: servings, amountLabel: servings == 1 ? "1 serving" : "\(servings.clean) servings", meal: slot, day: Date(), in: context)
+        Haptics.success()
     }
 }
 

@@ -7,6 +7,7 @@ import WidgetKit
 struct BalanceWidgets: WidgetBundle {
     var body: some Widget {
         TodayWidget()
+        WaterWidget()
         StepsWidget()
         WorkoutLiveActivity()
         if #available(iOS 18.0, *) {
@@ -390,5 +391,73 @@ struct LiveActivityView: View {
         }
         .foregroundStyle(.white)
         .padding(16)
+    }
+}
+
+
+// MARK: - Water
+
+struct WaterTimelineEntry: TimelineEntry {
+    let date: Date
+    let today: Double
+    let goal: Double
+}
+
+struct WaterProvider: TimelineProvider {
+    func placeholder(in context: Context) -> WaterTimelineEntry { WaterTimelineEntry(date: Date(), today: 40, goal: 64) }
+    func getSnapshot(in context: Context, completion: @escaping (WaterTimelineEntry) -> Void) {
+        completion(context.isPreview ? placeholder(in: context) : WaterTimelineEntry(date: Date(), today: WaterShare.today, goal: WaterShare.goal))
+    }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<WaterTimelineEntry>) -> Void) {
+        let now = Date()
+        let midnight = Calendar.current.startOfDay(for: now).addingTimeInterval(86_400 + 30)
+        completion(Timeline(entries: [WaterTimelineEntry(date: now, today: WaterShare.today, goal: WaterShare.goal),
+                                      WaterTimelineEntry(date: midnight, today: 0, goal: WaterShare.goal)], policy: .after(midnight)))
+    }
+}
+
+struct WaterWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "BalanceWater", provider: WaterProvider()) { entry in
+            WaterWidgetView(entry: entry)
+                .containerBackground(for: .widget) { BrandColor.card }
+        }
+        .configurationDisplayName("Water")
+        .description("Cups today, with a + Cup button.")
+        .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular])
+    }
+}
+
+struct WaterWidgetView: View {
+    let entry: WaterTimelineEntry
+    @Environment(\.widgetFamily) private var family
+    private let blue = Color(red: 0.23, green: 0.56, blue: 0.85)
+
+    var body: some View {
+        let cups = Int(entry.today / 8), goal = max(1, Int((entry.goal / 8).rounded()))
+        switch family {
+        case .accessoryCircular:
+            Gauge(value: min(1, entry.today / max(entry.goal, 1))) { Image(systemName: "drop.fill") } currentValueLabel: { Text("\(cups)") }
+                .gaugeStyle(.accessoryCircularCapacity)
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 2) {
+                Label("Water", systemImage: "drop.fill").font(.caption2.weight(.semibold))
+                Text("\(cups) of \(goal) cups").font(.headline)
+                ProgressView(value: min(1, entry.today / max(entry.goal, 1)))
+            }
+        default:
+            VStack(spacing: 6) {
+                Label("WATER", systemImage: "drop.fill").font(.caption2.weight(.bold)).foregroundStyle(blue)
+                Text("\(cups)/\(goal)").font(.system(size: 30, weight: .bold, design: .rounded))
+                Text("cups today").font(.caption2).foregroundStyle(.secondary)
+                Button(intent: AddWaterIntent(ounces: 8)) {
+                    Text("+ Cup").font(.subheadline.weight(.bold)).frame(maxWidth: .infinity, minHeight: 30)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(blue)
+            }
+            .frame(maxWidth: .infinity)
+            .multilineTextAlignment(.center)
+        }
     }
 }

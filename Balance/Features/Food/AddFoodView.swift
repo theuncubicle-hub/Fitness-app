@@ -219,6 +219,22 @@ struct AddFoodView: View {
                 actionTile("Quick add", symbol: "bolt") { showQuickAdd = true }
                 actionTile("Create", symbol: "square.and.pencil") { showCreate = true }
             }
+            if let profile {
+                NavigationLink { MealPlanView(profile: profile) } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "calendar").font(.title3.weight(.semibold)).foregroundStyle(Color.brand)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Meal plan").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                            Text("Week · Recipes · Prep · Groceries").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    }
+                    .padding(14)
+                    .background(Color.card, in: RoundedRectangle(cornerRadius: Metrics.smallCorner, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 
@@ -320,7 +336,7 @@ struct AddFoodView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(hit.title).font(.subheadline).foregroundStyle(.primary).lineLimit(2)
-                        Text("\(hit.subtitle) · \(hit.kcal.whole) cal").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(NoNumbers.isOn ? hit.subtitle : "\(hit.subtitle) · \(hit.kcal.whole) cal").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer()
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
@@ -337,7 +353,7 @@ struct AddFoodView: View {
             NavigationLink(value: food) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(food.name).font(.subheadline).lineLimit(2)
-                    Text([food.brand, "\(food.kcal.whole) cal · \(food.baseLabel)"].filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text([food.brand, NoNumbers.isOn ? food.baseLabel : "\(food.kcal.whole) cal · \(food.baseLabel)"].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }

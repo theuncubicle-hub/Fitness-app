@@ -50,6 +50,7 @@ struct DayDiary: View {
     let day: Date
     var openTab: (AppTab) -> Void = { _ in }
     @AppStorage("todayDetailed") private var detailed = true
+    @AppStorage(NoNumbers.key) private var noNumbers = false
     @State private var macroFocus: MacroKind?
     @Environment(\.modelContext) private var context
     @Query private var entries: [FoodEntry]
@@ -104,7 +105,9 @@ struct DayDiary: View {
                     TodayCoachCard(didWorkout: !workouts.isEmpty, openTab: openTab)
                 }
 
-                if detailed {
+                if noNumbers {
+                    PlateCard(entries: entries, targets: targets)
+                } else if detailed {
                     CalorieSummaryCard(budget: budget, eaten: eaten, exercise: exercise,
                                        showsExercise: profile.addExerciseCalories,
                                        protein: entries.reduce(0) { $0 + $1.protein },
@@ -428,7 +431,7 @@ struct MealCard: View {
                                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                         Spacer()
-                        Text(entry.kcal.whole).font(.number(15, weight: .medium))
+                        if !NoNumbers.isOn { Text(entry.kcal.whole).font(.number(15, weight: .medium)) }
                     }
                     .padding(.vertical, 10)
                     .padding(.leading, 40)
@@ -627,13 +630,16 @@ struct MealsCard: View {
     var edit: (FoodEntry) -> Void
     var delete: (FoodEntry) -> Void
     var copyYesterday: (Meal) -> Void
+    @AppStorage(NoNumbers.key) private var noNumbers = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Meals").font(.headline)
                 Spacer()
-                Text("\(entries.reduce(0) { $0 + $1.kcal }.whole) cal").font(.subheadline).foregroundStyle(.secondary)
+                if !noNumbers {
+                    Text("\(entries.reduce(0) { $0 + $1.kcal }.whole) cal").font(.subheadline).foregroundStyle(.secondary)
+                }
             }
             .padding(.bottom, 6)
             ForEach(Meal.allCases) { meal in
@@ -644,7 +650,7 @@ struct MealsCard: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(meal.label).font(.subheadline.weight(.semibold))
                         if !items.isEmpty {
-                            Text("\(items.reduce(0) { $0 + $1.kcal }.whole) cal · \(items.count) item\(items.count == 1 ? "" : "s")")
+                            Text(noNumbers ? "\(items.count) item\(items.count == 1 ? "" : "s")" : "\(items.reduce(0) { $0 + $1.kcal }.whole) cal · \(items.count) item\(items.count == 1 ? "" : "s")")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -675,7 +681,7 @@ struct MealsCard: View {
                                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                                 }
                                 Spacer()
-                                Text(entry.kcal.whole).font(.number(15, weight: .medium))
+                                if !noNumbers { Text(entry.kcal.whole).font(.number(15, weight: .medium)) }
                             }
                             .padding(.vertical, 6)
                             .padding(.leading, 34)
