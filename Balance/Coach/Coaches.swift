@@ -204,24 +204,71 @@ final class CoachVoice: NSObject {
     static let shared = CoachVoice()
     private let synth = AVSpeechSynthesizer()
 
-    func voice(for p: CoachPersona) -> AVSpeechSynthesisVoice? {
-        let english = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en") && !$0.voiceTraits.contains(.isNoveltyVoice) }
-        let gendered = english.filter { $0.gender == (p.female ? .female : .male) }
-            .sorted { ($0.quality.rawValue, $0.language == "en-US" ? 1 : 0, $0.name) > ($1.quality.rawValue, $1.language == "en-US" ? 1 : 0, $1.name) }
-        // Give each coach of the same gender a different voice when there are enough installed.
+    // MARK: Which iPhone voice each coach uses
+
+    private func key(_ id: CoachID) -> String { "coachVoice_\(id.rawValue)" }
+
+    /// The voice she picked for this coach, if any (saved by identifier).
+    func savedIdentifier(for id: CoachID) -> String? { UserDefaults.standard.string(forKey: key(id)) }
+
+    /// Save a pick, or pass nil to go back to the automatic choice.
+    func setVoice(_ identifier: String?, for id: CoachID) {
+        if let identifier { UserDefaults.standard.set(identifier, forKey: key(id)) }
+        else { UserDefaults.standard.removeObject(forKey: key(id)) }
+    }
+
+    /// True when she picked a voice that has since been deleted from the iPhone.
+    func pickedVoiceMissing(for id: CoachID) -> Bool {
+        guard let saved = savedIdentifier(for: id) else { return false }
+        return AVSpeechSynthesisVoice(identifier: saved) == nil
+    }
+
+    /// English voices installed on this iPhone, best quality first.
+    func installedVoices() -> [AVSpeechSynthesisVoice] {
+        AVSpeechSynthesisVoice.speechVoices()
+            .filter { $0.language.hasPrefix("en") && !$0.voiceTraits.contains(.isNoveltyVoice) }
+            .sorted { a, b in
+                if a.quality.rawValue != b.quality.rawValue { return a.quality.rawValue > b.quality.rawValue }
+                if (a.language == "en-US") != (b.language == "en-US") { return a.language == "en-US" }
+                return a.name < b.name
+            }
+    }
+
+    /// The automatic pick: best voices of the coach's gender, a different one per coach when possible.
+    func automaticVoice(for p: CoachPersona) -> AVSpeechSynthesisVoice? {
+        let gendered = installedVoices().filter { $0.gender == (p.female ? .female : .male) }
         let order: [CoachID] = p.female ? [.emma, .maya, .sophia] : [.marcus, .alex, .chris]
         let index = order.firstIndex(of: p.id) ?? 0
         if !gendered.isEmpty { return gendered[index % gendered.count] }
         return AVSpeechSynthesisVoice(language: "en-US")
     }
 
-    func speak(_ text: String, as p: CoachPersona) {
+    func voice(for p: CoachPersona) -> AVSpeechSynthesisVoice? {
+        if let saved = savedIdentifier(for: p.id), let v = AVSpeechSynthesisVoice(identifier: saved) { return v }
+        return automaticVoice(for: p)
+    }
+
+    /// "Ava (Premium)", "Aaron (Enhanced)" or just "Samantha".
+    static func label(_ v: AVSpeechSynthesisVoice?) -> String {
+        guard let v else { return "iPhone default" }
+        var name = v.name
+        if let r = name.range(of: " (") { name = String(name[..<r.lowerBound]) }
+        switch v.quality {
+        case .premium: return "\(name) (Premium)"
+        case .enhanced: return "\(name) (Enhanced)"
+        default: return name
+        }
+    }
+
+    func label(for p: CoachPersona) -> String { Self.label(voice(for: p)) }
+
+    func speak(_ text: String, as p: CoachPersona, using override: AVSpeechSynthesisVoice? = nil) {
         let clean = text.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "#", with: "")
         synth.stopSpeaking(at: .immediate)
         try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.duckOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
         let u = AVSpeechUtterance(string: clean)
-        u.voice = voice(for: p)
+        u.voice = override ?? voice(for: p)
         u.pitchMultiplier = p.pitch
         u.rate = p.rate
         synth.speak(u)

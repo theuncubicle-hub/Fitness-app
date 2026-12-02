@@ -1,4 +1,5 @@
 import SwiftData
+import AVFoundation
 import SwiftUI
 
 /// "Meet your coach": a recommended coach with the reason, plus all six to browse.
@@ -175,6 +176,7 @@ struct CoachStyleView: View {
     @State private var adding = ""
     @State private var editing: CoachMemory?
     @State private var confirmClear = false
+    @State private var voiceRefresh = 0
     @Bindable private var settings = CoachSettings.shared
 
     var body: some View {
@@ -194,10 +196,47 @@ struct CoachStyleView: View {
                     slider("Intensity", "Gentle", "Push me", $settings.intensity)
                     slider("Accountability", "Gentle nudges", "Direct", $settings.accountability)
                     TextField("What should \(p.name) call you?", text: $settings.callMe)
-                    Toggle("Speak replies out loud", isOn: $settings.speaksReplies)
                 } footer: {
                     Text("\(p.name) keeps the same personality and safety rules. These just fine-tune the tone.")
                 }
+
+                Section {
+                    Toggle("Read replies aloud", isOn: $settings.speaksReplies)
+                    NavigationLink {
+                        CoachVoicePickerView(persona: p) { voiceRefresh += 1 }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(p.name)\u{2019}s voice")
+                            Text("iPhone voice: \(CoachVoice.shared.label(for: p))").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    if CoachVoice.shared.pickedVoiceMissing(for: p.id) {
+                        Label("The voice you picked for \(p.name) was removed from this iPhone, so \(p.name) is using the automatic pick for now.", systemImage: "exclamationmark.circle")
+                            .font(.footnote).foregroundStyle(.orange)
+                    }
+                    Button { CoachVoice.shared.speak(p.greeting, as: p) } label: {
+                        Label("Hear \(p.name)", systemImage: "speaker.wave.2")
+                    }
+                } header: {
+                    Text("Voice")
+                }
+                .id(voiceRefresh)
+
+                Section {
+                    ForEach(CoachID.allCases.map(\.persona), id: \.id) { c in
+                        HStack {
+                            Text(c.name).fontWeight(.semibold)
+                            Spacer()
+                            Text(CoachVoice.shared.label(for: c)).foregroundStyle(.secondary)
+                        }
+                        .font(.subheadline)
+                    }
+                } header: {
+                    Text("All coaches")
+                } footer: {
+                    Text("Want better voices? Open Settings, search \u{201C}Voices,\u{201D} tap English, and download any voice marked Enhanced or Premium.")
+                }
+                .id("all-\(voiceRefresh)")
 
                 Section {
                     ForEach(memories) { m in
@@ -367,5 +406,104 @@ struct SaveCoachWorkoutView: View {
         }
         Haptics.success()
         dismiss()
+    }
+}
+
+
+/// Pick which installed iPhone voice a coach speaks with. Each row can be previewed first.
+struct CoachVoicePickerView: View {
+    let persona: CoachPersona
+    var onSave: () -> Void = {}
+    @Environment(\.dismiss) private var dismiss
+    @State private var selected: String? = nil
+    @State private var loaded = false
+
+    private let auto = "automatic"
+
+    var body: some View {
+        let voices = CoachVoice.shared.installedVoices()
+        let wanted: AVSpeechSynthesisVoiceGender = persona.female ? .female : .male
+        let matching = voices.filter { $0.gender == wanted }
+        let others = voices.filter { $0.gender != wanted }
+        List {
+            Section {
+                Text("Voices installed on this iPhone. Tap \u{25B6} to hear \(persona.name)\u{2019}s greeting in that voice.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                Button { selected = auto } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Automatic (best available)").foregroundStyle(.primary)
+                            Text("Right now: \(CoachVoice.label(CoachVoice.shared.automaticVoice(for: persona)))").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if selected == auto { Image(systemName: "checkmark").foregroundStyle(Theme.brand).fontWeight(.semibold) }
+                    }
+                }
+            }
+            if !matching.isEmpty {
+                Section(persona.female ? "Female voices \u{00B7} best first" : "Male voices \u{00B7} best first") {
+                    ForEach(matching, id: \.identifier) { row($0) }
+                }
+            }
+            if !others.isEmpty {
+                Section {
+                    ForEach(others, id: \.identifier) { row($0) }
+                } header: { Text("Other voices") } footer: { Text("Any voice can be used. Two coaches can share one.") }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .screenBackground()
+        .navigationTitle("\(persona.name)\u{2019}s voice")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") {
+                    CoachVoice.shared.setVoice(selected == auto ? nil : selected, for: persona.id)
+                    CoachVoice.shared.stop()
+                    onSave()
+                    dismiss()
+                }.fontWeight(.semibold)
+            }
+        }
+        .onAppear {
+            guard !loaded else { return }
+            loaded = true
+            if let saved = CoachVoice.shared.savedIdentifier(for: persona.id), AVSpeechSynthesisVoice(identifier: saved) != nil {
+                selected = saved
+            } else { selected = auto }
+        }
+        .onDisappear { CoachVoice.shared.stop() }
+    }
+
+    private func usedBy(_ v: AVSpeechSynthesisVoice) -> [String] {
+        CoachID.allCases.map(\.persona).filter { $0.id != persona.id && CoachVoice.shared.voice(for: $0)?.identifier == v.identifier }.map(\.name)
+    }
+
+    private func row(_ v: AVSpeechSynthesisVoice) -> some View {
+        let used = usedBy(v)
+        return HStack(spacing: 12) {
+            Button { CoachVoice.shared.speak(persona.greeting, as: persona, using: v) } label: {
+                Image(systemName: "play.fill").font(.footnote)
+                    .frame(width: 36, height: 36)
+                    .background(Theme.brand.opacity(0.15), in: Circle())
+                    .foregroundStyle(Theme.brand)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Hear \(CoachVoice.label(v))")
+            Button { selected = v.identifier } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(CoachVoice.label(v)).foregroundStyle(.primary)
+                        if !used.isEmpty {
+                            Text("In use by \(used.joined(separator: ", "))").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    if selected == v.identifier { Image(systemName: "checkmark").foregroundStyle(Theme.brand).fontWeight(.semibold) }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
     }
 }
