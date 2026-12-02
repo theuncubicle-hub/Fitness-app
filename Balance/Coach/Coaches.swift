@@ -204,6 +204,23 @@ final class CoachVoice: NSObject {
     static let shared = CoachVoice()
     private let synth = AVSpeechSynthesizer()
 
+    /// Asking iOS for its voice list is slow (it can hold hundreds of voices), so ask once and remember.
+    private var cachedVoices: [AVSpeechSynthesisVoice]?
+    private var cachedPicks: [CoachID: AVSpeechSynthesisVoice] = [:]
+
+    override init() {
+        super.init()
+        NotificationCenter.default.addObserver(forName: AVSpeechSynthesizer.availableVoicesDidChangeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { CoachVoice.shared.resetCache() }
+        }
+    }
+
+    /// Forget the remembered voice list (a voice was downloaded or deleted).
+    func resetCache() {
+        cachedVoices = nil
+        cachedPicks = [:]
+    }
+
     // MARK: Which iPhone voice each coach uses
 
     private func key(_ id: CoachID) -> String { "coachVoice_\(id.rawValue)" }
@@ -215,23 +232,27 @@ final class CoachVoice: NSObject {
     func setVoice(_ identifier: String?, for id: CoachID) {
         if let identifier { UserDefaults.standard.set(identifier, forKey: key(id)) }
         else { UserDefaults.standard.removeObject(forKey: key(id)) }
+        cachedPicks = [:]
     }
 
     /// True when she picked a voice that has since been deleted from the iPhone.
     func pickedVoiceMissing(for id: CoachID) -> Bool {
         guard let saved = savedIdentifier(for: id) else { return false }
-        return AVSpeechSynthesisVoice(identifier: saved) == nil
+        return !installedVoices().contains { $0.identifier == saved }
     }
 
     /// English voices installed on this iPhone, best quality first.
     func installedVoices() -> [AVSpeechSynthesisVoice] {
-        AVSpeechSynthesisVoice.speechVoices()
+        if let cachedVoices { return cachedVoices }
+        let list = AVSpeechSynthesisVoice.speechVoices()
             .filter { $0.language.hasPrefix("en") && !$0.voiceTraits.contains(.isNoveltyVoice) }
             .sorted { a, b in
                 if a.quality.rawValue != b.quality.rawValue { return a.quality.rawValue > b.quality.rawValue }
                 if (a.language == "en-US") != (b.language == "en-US") { return a.language == "en-US" }
                 return a.name < b.name
             }
+        cachedVoices = list
+        return list
     }
 
     /// The automatic pick: best voices of the coach's gender, a different one per coach when possible.
@@ -244,8 +265,13 @@ final class CoachVoice: NSObject {
     }
 
     func voice(for p: CoachPersona) -> AVSpeechSynthesisVoice? {
-        if let saved = savedIdentifier(for: p.id), let v = AVSpeechSynthesisVoice(identifier: saved) { return v }
-        return automaticVoice(for: p)
+        if let v = cachedPicks[p.id] { return v }
+        let voices = installedVoices()
+        let picked: AVSpeechSynthesisVoice?
+        if let saved = savedIdentifier(for: p.id), let v = voices.first(where: { $0.identifier == saved }) { picked = v }
+        else { picked = automaticVoice(for: p) }
+        if let picked { cachedPicks[p.id] = picked }
+        return picked
     }
 
     /// "Ava (Premium)", "Aaron (Enhanced)" or just "Samantha".
