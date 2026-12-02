@@ -16,6 +16,7 @@ struct ChatMessage: Identifiable, Hashable {
     var memoryOffer: String?
     /// Written from the app's rules, not by Apple Intelligence.
     var fromRules = false
+    var date = Date()
 }
 
 enum CoachAIStatus: Equatable {
@@ -46,6 +47,8 @@ final class CoachChat {
     @ObservationIgnored var assessment: Assessment?
     @ObservationIgnored var memories: [String] = []
     @ObservationIgnored var style = ""
+    /// Saves each new message (the chat log lives on the phone until she clears it).
+    @ObservationIgnored var persist: (ChatMessage) -> Void = { _ in }
 
     init() { status = Self.currentStatus() }
 
@@ -67,26 +70,63 @@ final class CoachChat {
         return .unsupportedOS
     }
 
-    /// Starts a fresh conversation grounded in her current data.
-    func reset(context: String) {
+    /// Grounds the conversation in her current data. Earlier messages stay on screen.
+    private(set) var isConfigured = false
+
+    func configure(context: String) {
+        isConfigured = true
         contextText = context
         session = nil
-        messages = []
         status = Self.currentStatus()
+    }
+
+    /// Shows saved messages from earlier chats.
+    func load(_ history: [ChatMessage]) {
+        guard messages.isEmpty else { return }
+        messages = history
+    }
+
+    /// Empties the conversation (she chose Clear conversation).
+    func clear() {
+        messages = []
+        session = nil
+    }
+
+    private func append(_ m: ChatMessage) {
+        messages.append(m)
+        persist(m)
+    }
+
+    /// The coach already replied earlier today, so skip the greeting.
+    private var repliedToday: Bool {
+        let start = Calendar.current.startOfDay(for: Date())
+        return messages.dropLast().contains { !$0.fromUser && $0.date >= start }
+    }
+
+    /// The last few exchanges, so the coach can refer back to earlier chats.
+    private var recentConversation: String {
+        let earlier = messages.dropLast().suffix(12)
+        guard !earlier.isEmpty else { return "" }
+        let lines = earlier.map { m -> String in
+            let t = m.text.replacingOccurrences(of: "\n", with: " ")
+            return (m.fromUser ? "User: " : "You: ") + String(t.prefix(220))
+        }
+        return "\n\nRecent conversation with the user (oldest first). Refer back to it when it helps:\n" + lines.joined(separator: "\n")
     }
 
     func send(_ text: String) async {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !isThinking else { return }
-        messages.append(ChatMessage(fromUser: true, text: trimmed))
+        append(ChatMessage(fromUser: true, text: trimmed))
         isThinking = true
         defer { isThinking = false }
         status = Self.currentStatus()
         switch CoachSafety.screen(trimmed, assessment: assessment, memories: memories) {
         case .respond(let fixed):
-            messages.append(ChatMessage(fromUser: false, text: fixed, question: trimmed, fromRules: true))
+            append(ChatMessage(fromUser: false, text: fixed, question: trimmed, fromRules: true))
         case .ask(let limits):
-            let prompt = limits.isEmpty ? trimmed : trimmed + "\n\n(Safety limits for your answer: " + limits.map(\.instruction).joined(separator: " ") + ")"
+            var prompt = limits.isEmpty ? trimmed : trimmed + "\n\n(Safety limits for your answer: " + limits.map(\.instruction).joined(separator: " ") + ")"
+            if repliedToday { prompt += "\n\n(You've already talked today: answer directly with no greeting and no introduction.)" }
             if status == .available, var reply = await askModel(prompt) {
                 // Independent check: if the reply still breaks a limit, ask once more, then remove those lines.
                 var bad = CoachSafety.violations(in: reply, limits: limits)
@@ -97,12 +137,12 @@ final class CoachChat {
                 if !bad.isEmpty { reply = CoachSafety.scrub(reply, banned: bad) }
                 var msg = ChatMessage(fromUser: false, text: reply, question: trimmed)
                 msg.offersSave = CoachWorkoutDraft.looksLikeWorkout(reply)
-                messages.append(msg)
+                append(msg)
                 if let fact = await memoryCandidate(trimmed), !memories.contains(where: { $0.caseInsensitiveCompare(fact) == .orderedSame }) {
                     messages[messages.count - 1].memoryOffer = fact
                 }
             } else {
-                messages.append(ChatMessage(fromUser: false, text: fallback(trimmed), question: trimmed, fromRules: true))
+                append(ChatMessage(fromUser: false, text: fallback(trimmed), question: trimmed, fromRules: true))
             }
         }
     }
@@ -112,7 +152,7 @@ final class CoachChat {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
             let session = LanguageModelSession(instructions: """
-            Decide whether the user's message states a lasting personal fact a fitness coach should remember: equipment she has or lacks, where or when she works out, preferences, dislikes, injuries, recovery or health situations she mentions. If yes, restate it in under 12 words, starting with a verb or noun, written about her (for example 'Has no pull-up bar' or 'Rebuilding core after twins'). If not, return an empty string.
+            Decide whether the user's message states a lasting personal fact a fitness coach should remember: equipment they have or lack, where or when they work out, preferences, dislikes, injuries, recovery or health situations they mention. If yes, restate it in under 12 words, starting with a verb or noun (for example 'Has no pull-up bar' or 'Rebuilding core after twins'). If not, return an empty string.
             """)
             if let r = try? await session.respond(to: text, generating: AIMemoryFact.self).content {
                 let fact = r.fact.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".\"")))
@@ -131,8 +171,8 @@ final class CoachChat {
                 if let existing = session as? LanguageModelSession, attempt == 0 {
                     model = existing
                 } else {
-                    let remembered = memories.isEmpty ? "" : "\n\nThings she asked you to remember:\n- " + memories.joined(separator: "\n- ")
-                    model = LanguageModelSession(instructions: Self.instructions + "\n\n" + style + "\n\nWhat you know about her:\n" + contextText + remembered)
+                    let remembered = memories.isEmpty ? "" : "\n\nThings the user asked you to remember:\n- " + memories.joined(separator: "\n- ")
+                    model = LanguageModelSession(instructions: Self.instructions + "\n\n" + style + "\n\nWhat you know about the user:\n" + contextText + remembered + recentConversation)
                     session = model
                 }
                 do {
@@ -150,11 +190,13 @@ final class CoachChat {
 
     static let instructions = """
     You are the coach inside Balance, a fitness and nutrition app. Speak like a friendly, knowledgeable personal trainer talking to someone who may be new to exercise and may feel self-conscious. Use plain everyday words, short sentences and no jargon (explain any fitness term you use).
+    They already know who you are: never introduce yourself or say your own name. Only open with a short greeting on your first reply of the day.
+    Only call the user by the name given in your style notes. If no name is given, don't use any name, nickname or label for them.
     Keep answers under 120 words unless asked for more (a full workout can be longer). Use short numbered steps for how-to answers.
     When you suggest a workout, list each exercise on its own line as "Name: sets x reps" or "Name: sets x seconds", with a short heading.
-    Base advice on the user's data below: her experience level, goal, equipment, limitations and today's plan. Only suggest exercises she can do with her equipment.
-    For starting weights, tell her to pick a weight where the last 2–3 reps feel hard but form stays clean, and to start lighter when unsure.
-    You give general wellness and fitness guidance, not medical care. Never give medication, insulin or supplement dosing. If she mentions pain, injury, dizziness, chest pain or a medical condition question, tell her to stop the exercise and check with her doctor.
+    Base advice on the user's data below: their experience level, goal, equipment, limitations and today's plan. Only suggest exercises they can do with their equipment. If they have no equipment, suggest bodyweight moves using things at home (a chair, counter, stairs, towel), never machines or barbells.
+    For starting weights, tell them to pick a weight where the last 2–3 reps feel hard but form stays clean, and to start lighter when unsure.
+    You give general wellness and fitness guidance, not medical care. Never give medication, insulin or supplement dosing. If they mention pain, injury, dizziness, chest pain or a medical condition question, tell them to stop the exercise and check with their doctor.
     If you're not sure, say so. Be encouraging, never judgmental about weight or ability.
     """
 }
@@ -198,7 +240,7 @@ enum CoachContext {
             lines.append("Next planned workout (\(day.name), \(day.focus)): \(list.joined(separator: "; ")).")
         }
         if let ex = focusExercise {
-            lines.append("She is asking about: \(ex.name).")
+            lines.append("They are asking about: \(ex.name).")
             if let c = CoachLibrary.shared.exercise(ex.id) {
                 lines.append("Setup: \(c.setup) \(c.adjust) Position: \(c.position) Common mistakes: \(c.mistakes.joined(separator: "; ")).")
             }

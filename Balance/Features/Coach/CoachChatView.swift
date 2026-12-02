@@ -14,6 +14,11 @@ struct CoachChatView: View {
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \WeightEntry.date, order: .reverse) private var weights: [WeightEntry]
     @Query(sort: \CoachMemory.createdAt) private var memories: [CoachMemory]
+    @Query(sort: \ChatEntry.date) private var history: [ChatEntry]
+    @Query(filter: #Predicate<Workout> { $0.endedAt == nil }, sort: \Workout.startedAt, order: .reverse)
+    private var activeWorkouts: [Workout]
+    @Environment(WorkoutPresenter.self) private var presenter: WorkoutPresenter?
+    @State private var confirmClear = false
     @State private var chat = CoachChat()
     @State private var draft = ""
     @State private var speech = SpeechInput()
@@ -40,23 +45,45 @@ struct CoachChatView: View {
                                     .font(.footnote).foregroundStyle(.secondary).card(padding: 12)
                             }
                             if chat.messages.isEmpty { emptyState }
-                            ForEach(chat.messages) { m in message(m).id(m.id) }
-                            if chat.isThinking {
-                                HStack(spacing: 8) { ProgressView(); Text("\(persona.name) is thinking…").font(.subheadline).foregroundStyle(.secondary) }
-                                    .id("thinking")
+                            ForEach(Array(chat.messages.enumerated()), id: \.element.id) { i, m in
+                                if i == 0 || !Calendar.current.isDate(chat.messages[i - 1].date, inSameDayAs: m.date) {
+                                    dayDivider(m.date)
+                                }
+                                message(m).id(m.id)
                             }
+                            if chat.isThinking { ThinkingDots(name: persona.name).id("thinking") }
+                            Color.clear.frame(height: 1).id("bottom")
                         }
                         .padding(Metrics.gutter)
+                        .contentShape(Rectangle())
+                        .onTapGesture { typing = false }
                     }
                     .scrollDismissesKeyboard(.interactively)
+                    .defaultScrollAnchor(.bottom)
                     .onChange(of: chat.messages.count) { _, _ in
-                        withAnimation { proxy.scrollTo(chat.messages.last?.id, anchor: .bottom) }
+                        withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                         speakLatest()
+                    }
+                    .onChange(of: chat.isThinking) { _, _ in withAnimation { proxy.scrollTo("bottom", anchor: .bottom) } }
+                    .onChange(of: typing) { _, isTyping in
+                        guard isTyping else { return }
+                        // Keep the latest reply visible above the keyboard.
+                        Task { try? await Task.sleep(for: .milliseconds(350)); withAnimation { proxy.scrollTo("bottom", anchor: .bottom) } }
                     }
                 }
             }
             .screenBackground()
-            .safeAreaInset(edge: .bottom) { inputBar }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 8) {
+                    inputBar
+                    // On the Coach tab the running-workout bar sits under the Ask box instead of covering it.
+                    if asTab, let workout = activeWorkouts.first, workout.clockStarted, let presenter, !presenter.isPresented {
+                        ActiveWorkoutBar(workout: workout) { presenter.isPresented = true }
+                            .padding(.horizontal, 12)
+                            .padding(.bottom, 4)
+                    }
+                }
+            }
             .navigationTitle(focus?.name ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(asTab ? .hidden : .visible, for: .navigationBar)
@@ -66,6 +93,9 @@ struct CoachChatView: View {
             .sheet(item: $saving) { d in SaveCoachWorkoutView(draft: d, profile: profile) }
             .sheet(isPresented: $showStyle) { CoachStyleView(profile: profile) }
             .sheet(isPresented: $showHub) { CoachView(profile: profile, inSheet: true) }
+            .confirmationDialog("Clear your conversation with \(persona.name)?", isPresented: $confirmClear, titleVisibility: .visible) {
+                Button("Clear conversation", role: .destructive) { clearConversation() }
+            } message: { Text("This removes the chat history on this iPhone. What \(persona.name) remembers about you stays (manage it in Coach style).") }
             .fullScreenCover(isPresented: $immersive) {
                 CoachImmersiveView(persona: persona, chat: chat, speech: speech) { text in send(text) }
             }
@@ -109,7 +139,16 @@ struct CoachChatView: View {
                     settings.speaksReplies.toggle()
                     if !settings.speaksReplies { CoachVoice.shared.stop() }
                 }
-                headerButton("slider.horizontal.3", label: "Coach style and memory") { showStyle = true }
+                Menu {
+                    Button { showStyle = true } label: { Label("Coach style and memory", systemImage: "slider.horizontal.3") }
+                    if !chat.messages.isEmpty {
+                        Button(role: .destructive) { confirmClear = true } label: { Label("Clear conversation", systemImage: "trash") }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                        .frame(width: 40, height: 40).background(.regularMaterial, in: Circle())
+                }
+                .accessibilityLabel("More options")
                 headerButton("arrow.up.left.and.arrow.down.right", label: "Full screen") { immersive = true }
             }
             .padding(12)
@@ -258,6 +297,15 @@ struct CoachChatView: View {
 
     private var inputBar: some View {
         HStack(spacing: 8) {
+            if typing {
+                Button { typing = false } label: {
+                    Image(systemName: "keyboard.chevron.compact.down").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                        .frame(width: 40, height: 40).background(Color.card, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Hide keyboard")
+                .transition(.scale.combined(with: .opacity))
+            }
             TextField(speech.isListening ? "Listening…" : "Ask \(persona.name)", text: $draft, axis: .vertical)
                 .lineLimit(1...4)
                 .focused($typing)
@@ -273,7 +321,7 @@ struct CoachChatView: View {
                 }
                 .accessibilityLabel(speech.isListening ? "Stop listening" : "Talk to \(persona.name)")
             } else {
-                Button { let text = draft; draft = ""; speech.stop(); send(text) } label: {
+                Button { let text = draft; draft = ""; speech.stop(); typing = false; send(text) } label: {
                     Image(systemName: "arrow.up").font(.headline).foregroundStyle(.white)
                         .frame(width: 40, height: 40).background(Color.brand, in: Circle())
                 }
@@ -282,6 +330,7 @@ struct CoachChatView: View {
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
+        .animation(.snappy, value: typing)
         .background(.bar)
         .overlay(alignment: .top) {
             if let error = speech.error {
@@ -289,6 +338,23 @@ struct CoachChatView: View {
                     .background(Color.card, in: Capsule()).offset(y: -36)
             }
         }
+    }
+
+    private func dayDivider(_ date: Date) -> some View {
+        let cal = Calendar.current
+        let label = cal.isDateInToday(date) ? "Today" : cal.isDateInYesterday(date) ? "Yesterday" : date.formatted(.dateTime.weekday(.wide).month().day())
+        return Text(label).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .background(Color.card, in: Capsule())
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 4)
+    }
+
+    private func clearConversation() {
+        CoachVoice.shared.stop()
+        history.forEach(context.delete)
+        try? context.save()
+        chat.clear()
     }
 
     private func send(_ text: String) {
@@ -301,7 +367,7 @@ struct CoachChatView: View {
     }
 
     private func setUp(force: Bool = false) async {
-        guard force || chat.messages.isEmpty else { return }
+        guard force || !chat.isConfigured else { return }
         let input = Coach.input(profile: profile, context: context)
         let plan = Coach.plan(in: context)
         let targets = DailyTargets.make(profile: profile, currentWeightKg: weights.first?.kg)
@@ -313,7 +379,12 @@ struct CoachChatView: View {
         let mealsLeft = Meal.allCases.filter { m in m != .snacks && !food.contains { $0.meal == m } }.count
         let suggestions = NutritionCoach.suggestions(remainingKcal: Double(targets.calories) - eaten, proteinLeft: Double(targets.proteinG) - protein,
                                                      meal: Meal.now, mealsLeft: max(1, mealsLeft), assessment: input.assessment).items
-        chat.reset(context: CoachContext.summary(profile: profile, input: input, plan: plan, targets: targets,
+        if focus == nil {
+            chat.load(history.suffix(200).map(\.message))
+            let ctx = context
+            chat.persist = { m in ctx.insert(ChatEntry(m)); try? ctx.save() }
+        }
+        chat.configure(context: CoachContext.summary(profile: profile, input: input, plan: plan, targets: targets,
                                                  eatenKcal: eaten, eatenProtein: protein, focusExercise: focus))
         chat.assessment = profile.assessment
         chat.memories = memories.map(\.text)
@@ -448,7 +519,8 @@ final class SpeechInput {
     }
 }
 
-/// Full-screen coach: big portrait, captions of the latest reply, and the mic.
+/// Full-screen coach: big portrait, a fresh start each time it opens, and the mic. Everything said here
+/// is also saved in the regular chat history.
 struct CoachImmersiveView: View {
     let persona: CoachPersona
     let chat: CoachChat
@@ -457,6 +529,12 @@ struct CoachImmersiveView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var heard = ""
     @State private var glow = false
+    @State private var startCount = -1
+
+    private var latestReply: ChatMessage? {
+        guard startCount >= 0, chat.messages.count > startCount else { return nil }
+        return chat.messages.suffix(chat.messages.count - startCount).last(where: { !$0.fromUser })
+    }
 
     var body: some View {
         ZStack {
@@ -469,21 +547,43 @@ struct CoachImmersiveView: View {
                 }
                 .padding()
                 Image(persona.waistUp).resizable().scaledToFit()
-                    .frame(maxHeight: 420)
+                    .frame(maxHeight: latestReply == nil && !chat.isThinking ? 380 : 260)
                     .scaleEffect(glow ? 1.01 : 1)
                     .shadow(color: persona.accent.opacity(chat.isThinking ? 0.5 : 0), radius: 30)
                     .animation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true), value: glow)
+                    .animation(.snappy, value: latestReply?.id)
                     .accessibilityHidden(true)
                 ScrollView {
-                    if chat.isThinking { ProgressView().padding() }
-                    else if let last = chat.messages.last(where: { !$0.fromUser }) { CoachText(text: last.text).padding(.horizontal, 20) }
-                    else { Text(persona.greeting).font(.subheadline).padding(.horizontal, 20) }
+                    VStack(alignment: .leading, spacing: 10) {
+                        if chat.isThinking {
+                            ThinkingDots(name: persona.name)
+                        } else if let reply = latestReply {
+                            CoachText(text: reply.text)
+                        } else {
+                            Text("What can I help with?").font(.title3.weight(.bold))
+                            Text("Ask out loud or type on the Coach tab. Your chat history stays saved there.")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                            FlowLayout(spacing: 8) {
+                                ForEach(["What's my workout today?", "What should I eat?", "Swap an exercise"], id: \.self) { q in
+                                    Button { send(q) } label: {
+                                        Text(q).font(.subheadline.weight(.medium)).padding(.horizontal, 12).padding(.vertical, 8)
+                                            .foregroundStyle(Color.primary)
+                                            .overlay(Capsule().stroke(Color.secondary.opacity(0.35)))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(20)
+                    .background(Color.card.opacity(0.95), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .padding(.horizontal, 12)
                 }
-                .frame(maxHeight: .infinity)
-                .background(Color.card.opacity(0.92), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .padding(.horizontal, 12)
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(maxHeight: .infinity, alignment: .top)
                 VStack(spacing: 6) {
-                    if !heard.isEmpty { Text(heard).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
+                    if !heard.isEmpty { Text(heard).font(.footnote).foregroundStyle(.secondary).lineLimit(2).padding(.horizontal) }
                     Button {
                         if speech.isListening {
                             speech.stop()
@@ -502,6 +602,39 @@ struct CoachImmersiveView: View {
                 .padding(.vertical, 14)
             }
         }
-        .onAppear { glow = true }
+        .onAppear {
+            glow = true
+            if startCount < 0 { startCount = chat.messages.count }
+        }
+    }
+}
+
+/// "Alex is thinking…" with three softly bouncing dots, in a small chat bubble.
+struct ThinkingDots: View {
+    let name: String
+    @State private var phase = 0
+
+    var body: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 5) {
+                ForEach(0..<3, id: \.self) { i in
+                    Circle().fill(Color.secondary)
+                        .frame(width: 7, height: 7)
+                        .opacity(phase == i ? 1 : 0.35)
+                        .offset(y: phase == i ? -2 : 0)
+                }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 12)
+            .background(Color.card, in: Capsule())
+            Text("\(name) is thinking…").font(.footnote).foregroundStyle(.secondary)
+        }
+        .animation(.easeInOut(duration: 0.25), value: phase)
+        .accessibilityElement(children: .combine)
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(350))
+                phase = (phase + 1) % 3
+            }
+        }
     }
 }

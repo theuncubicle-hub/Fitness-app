@@ -1,0 +1,392 @@
+{
+ "fixes": {
+  "chair-squat": {
+   "name": "Chair Squat",
+   "equipment": "body only",
+   "photo": "bodyweight-squat",
+   "steps": [
+    "Stand in front of a sturdy chair that's against a wall, feet hip-width apart, toes turned out slightly.",
+    "Reach your arms out in front for balance and keep your chest up.",
+    "Push your hips back and bend your knees to lower slowly until you lightly touch the seat.",
+    "Without resting your full weight, press through your whole foot to stand back up.",
+    "Squeeze your glutes at the top. Repeat."
+   ]
+  },
+  "split-squats": {
+   "name": "Split Squat",
+   "equipment": "body only",
+   "photo": "bodyweight-walking-lunge",
+   "steps": [
+    "Stand in a long stride: one foot forward, the other back with the heel lifted. Hold a wall or chair if you need balance.",
+    "Keep your torso tall and your weight mostly on the front foot.",
+    "Bend both knees to lower straight down until the back knee is a few inches off the floor.",
+    "Press through the front heel to rise back up. Your feet stay in place the whole set.",
+    "Do all reps on one side, then switch legs."
+   ]
+  },
+  "standing-dumbbell-calf-raise": {
+   "name": "Standing Calf Raise",
+   "equipment": "body only",
+   "photo": "",
+   "steps": [
+    "Stand on the edge of a bottom stair (or flat on the floor) with the balls of your feet on the step.",
+    "Rest a hand on the wall or rail for balance.",
+    "Rise up onto your toes as high as you can and pause for a second.",
+    "Lower slowly until your heels dip just below the step.",
+    "To make it harder, hold a dumbbell in your free hand or do one leg at a time."
+   ]
+  },
+  "incline-push-up": {
+   "equipment": "body only",
+   "steps": [
+    "Place your hands on a kitchen counter, sturdy table or wall, slightly wider than your shoulders.",
+    "Walk your feet back until your body is in a straight line from head to heels.",
+    "Bend your elbows to lower your chest toward the edge, elbows angled about 45\u00b0 from your body.",
+    "Push back up until your arms are straight. Keep your hips in line the whole time.",
+    "The lower the surface, the harder it gets. A wall is easiest."
+   ]
+  },
+  "dumbbell-step-ups": {
+   "name": "Step-Up",
+   "steps": [
+    "Stand facing the bottom stair or a sturdy step about knee height or lower. Hold the rail if you need to.",
+    "Place your whole right foot on the step.",
+    "Press through that heel to stand up on the step, bringing the left foot up to meet it.",
+    "Step down slowly with the left foot, then the right.",
+    "Do all reps on one side, then switch. Hold dumbbells at your sides when bodyweight gets easy."
+   ]
+  },
+  "bench-dips": {
+   "name": "Chair Dip",
+   "steps": [
+    "Sit on the edge of a sturdy chair that's against a wall. Grip the front edge beside your hips.",
+    "Slide your hips forward off the seat, knees bent, feet flat on the floor.",
+    "Bend your elbows straight back to lower your hips until your upper arms are about level with the floor.",
+    "Press through your palms to straighten your arms and lift back up.",
+    "Keep your shoulders down and back. Stop higher if you feel it in the front of your shoulders."
+   ]
+  },
+  "one-arm-kettlebell-military-press-to-the-side": {
+   "name": "One-Arm Kettlebell Press",
+   "steps": [
+    "Hold a kettlebell at your shoulder, handle in your palm, the bell resting on the back of your forearm.",
+    "Stand tall, feet hip-width apart, and squeeze your glutes and stomach.",
+    "Press the kettlebell straight overhead until your arm is straight and your bicep is by your ear.",
+    "Lower it slowly back to your shoulder.",
+    "Do all reps, then switch arms."
+   ]
+  },
+  "straight-arm-dumbbell-pullover": {
+   "name": "Dumbbell Pullover (floor)",
+   "equipment": "dumbbell",
+   "steps": [
+    "Lie on your back on the floor, knees bent, feet flat. Hold one dumbbell with both hands over your chest.",
+    "Keep a slight bend in your elbows.",
+    "Slowly lower the dumbbell back over your head toward the floor as far as is comfortable.",
+    "Pull it back up over your chest using your back muscles.",
+    "Keep your lower back pressed gently into the floor."
+   ]
+  },
+  "seated-bent-over-rear-delt-raise": {
+   "name": "Bent-Over Reverse Fly",
+   "steps": [
+    "Hold a light dumbbell in each hand. Hinge forward at the hips with a flat back, knees soft (or sit on the edge of a chair and lean forward).",
+    "Let your arms hang below your shoulders, palms facing each other.",
+    "With a slight bend in your elbows, raise your arms out to the sides until they're level with your shoulders.",
+    "Squeeze your shoulder blades together, then lower slowly.",
+    "Go light: this is a small muscle."
+   ]
+  }
+ },
+ "added": [
+  {
+   "id": "prone-y-t-w",
+   "name": "Prone Y-T-W Raise",
+   "equipment": "body only",
+   "primary": [
+    "shoulders"
+   ],
+   "secondary": [
+    "middle back",
+    "traps"
+   ],
+   "photo": null,
+   "steps": [
+    "Lie face down on a mat, forehead resting on a folded towel, arms overhead in a Y shape, thumbs up.",
+    "Squeeze your shoulder blades and lift your arms a few inches. Lower.",
+    "Move your arms straight out to the sides (a T) and lift again. Lower.",
+    "Bend your elbows into a W, pulling elbows toward your ribs as you lift. Lower.",
+    "Y, T and W together is one rep. Keep your neck long and look at the floor."
+   ]
+  },
+  {
+   "id": "reverse-snow-angel",
+   "name": "Reverse Snow Angel",
+   "equipment": "body only",
+   "primary": [
+    "middle back"
+   ],
+   "secondary": [
+    "shoulders",
+    "lower back"
+   ],
+   "photo": null,
+   "steps": [
+    "Lie face down, arms by your sides, palms down. Lift your chest and arms just off the floor.",
+    "Keeping arms straight and off the floor, sweep them out wide and overhead, like making a snow angel.",
+    "Sweep them back down to your sides.",
+    "Squeeze your shoulder blades the whole time. Move slowly.",
+    "Rest your forehead on the floor between reps if you need to."
+   ]
+  },
+  {
+   "id": "prone-pull-down",
+   "name": "Superman Pull-Down",
+   "equipment": "body only",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "middle back",
+    "lower back"
+   ],
+   "photo": null,
+   "steps": [
+    "Lie face down with your arms straight overhead, thumbs up.",
+    "Lift your chest and arms a few inches off the floor.",
+    "Pull your elbows down toward your ribs, as if pulling down a bar, squeezing your back.",
+    "Reach your arms back out overhead without touching down.",
+    "Lower everything to the floor after each set."
+   ]
+  },
+  {
+   "id": "incline-pike-push-up",
+   "name": "Incline Pike Push-Up",
+   "equipment": "body only",
+   "primary": [
+    "shoulders"
+   ],
+   "secondary": [
+    "triceps",
+    "chest"
+   ],
+   "photo": null,
+   "steps": [
+    "Put your hands on a sturdy couch seat, chair or low table, shoulder-width apart.",
+    "Walk your feet in and lift your hips high so your body makes an upside-down V.",
+    "Bend your elbows to lower the top of your head toward the edge.",
+    "Press back up through your hands. Keep your hips high the whole time.",
+    "Easier: use a higher surface. Harder: hands on the floor."
+   ]
+  },
+  {
+   "id": "close-grip-incline-push-up",
+   "name": "Close-Grip Incline Push-Up",
+   "equipment": "body only",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "chest",
+    "shoulders"
+   ],
+   "photo": "incline-push-up",
+   "steps": [
+    "Place your hands on a counter or sturdy table, about shoulder-width or a little narrower.",
+    "Walk your feet back so your body is in a straight line.",
+    "Lower your chest toward the edge, keeping your elbows tucked close to your sides.",
+    "Push back up by straightening your arms.",
+    "Lower the surface to make it harder."
+   ]
+  },
+  {
+   "id": "backpack-curl",
+   "name": "Backpack Curl",
+   "equipment": "other",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "forearms"
+   ],
+   "photo": null,
+   "steps": [
+    "Put a few books or full water bottles in a backpack and zip it shut.",
+    "Stand tall and hold the top handle (or both straps) with your palms facing up.",
+    "Keep your elbows at your sides and curl the bag up toward your chest.",
+    "Lower slowly until your arms are straight.",
+    "Add or remove books to change the weight."
+   ]
+  },
+  {
+   "id": "bottle-lateral-raise",
+   "name": "Lateral Raise (water bottles)",
+   "equipment": "other",
+   "primary": [
+    "shoulders"
+   ],
+   "secondary": [],
+   "photo": "side-lateral-raise",
+   "steps": [
+    "Hold a full water bottle (or a can) in each hand, arms by your sides.",
+    "With a slight bend in your elbows, raise your arms out to the sides until they're level with your shoulders.",
+    "Lead with your elbows, not your hands, and don't shrug.",
+    "Lower slowly over about three seconds.",
+    "Use dumbbells instead when you have them."
+   ]
+  },
+  {
+   "id": "sliding-leg-curl",
+   "name": "Sliding Leg Curl",
+   "equipment": "other",
+   "primary": [
+    "hamstrings"
+   ],
+   "secondary": [
+    "glutes"
+   ],
+   "photo": null,
+   "steps": [
+    "Lie on your back on a hard floor with your heels on a towel (or wear socks). Knees bent, feet flat.",
+    "Lift your hips into a bridge.",
+    "Keeping your hips up, slowly slide your heels away from you until your legs are nearly straight.",
+    "Pull your heels back in toward your hips, keeping your hips lifted.",
+    "Easier: lower your hips to the floor before pulling back in."
+   ]
+  },
+  {
+   "id": "march-in-place",
+   "name": "Marching in Place",
+   "equipment": "body only",
+   "primary": [
+    "quadriceps"
+   ],
+   "secondary": [
+    "calves",
+    "glutes"
+   ],
+   "photo": null,
+   "category": "cardio",
+   "steps": [
+    "Stand tall and march in place, lifting your knees toward hip height.",
+    "Swing your arms naturally in time with your legs.",
+    "Pick up the pace to raise your heart rate, or slow down to recover.",
+    "Breathe steadily. You should be able to talk, but not sing."
+   ]
+  },
+  {
+   "id": "stair-climb",
+   "name": "Stair Climbs",
+   "equipment": "other",
+   "primary": [
+    "quadriceps"
+   ],
+   "secondary": [
+    "glutes",
+    "calves"
+   ],
+   "photo": null,
+   "category": "cardio",
+   "steps": [
+    "Use a staircase at home or outside. Hold the rail.",
+    "Walk up at a steady pace, placing your whole foot on each step.",
+    "Walk back down carefully.",
+    "Repeat for the set time. Rest at the bottom if you need to."
+   ]
+  },
+  {
+   "id": "low-impact-jacks",
+   "name": "Low-Impact Jumping Jacks",
+   "equipment": "body only",
+   "primary": [
+    "quadriceps"
+   ],
+   "secondary": [
+    "shoulders",
+    "calves"
+   ],
+   "photo": null,
+   "category": "cardio",
+   "steps": [
+    "Stand tall with your arms by your sides.",
+    "Step one foot out to the side as you raise both arms overhead.",
+    "Step back in as your arms come down.",
+    "Alternate sides at a quick, steady pace. No jumping needed."
+   ]
+  },
+  {
+   "id": "kettlebell-curl",
+   "name": "Kettlebell Curl",
+   "equipment": "kettlebells",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "forearms"
+   ],
+   "photo": null,
+   "steps": [
+    "Hold one kettlebell by the sides of the handle with both hands, arms straight, bell hanging down.",
+    "Keep your elbows pinned to your sides.",
+    "Curl the kettlebell up toward your chest.",
+    "Lower slowly until your arms are straight."
+   ]
+  },
+  {
+   "id": "kettlebell-overhead-triceps-extension",
+   "name": "Kettlebell Overhead Triceps Extension",
+   "equipment": "kettlebells",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [],
+   "photo": null,
+   "steps": [
+    "Hold a kettlebell by the horns (sides of the handle) with both hands, bell hanging behind your head.",
+    "Point your elbows up toward the ceiling and keep them close to your head.",
+    "Straighten your arms to raise the kettlebell overhead.",
+    "Lower it slowly behind your head again. Sit on a chair if standing feels wobbly."
+   ]
+  }
+ ],
+ "retagOther": [
+  "bench-jump",
+  "body-tricep-press",
+  "chin-up",
+  "crunches",
+  "decline-crunch",
+  "decline-oblique-crunch",
+  "decline-reverse-crunch",
+  "flat-bench-leg-pull-in",
+  "flat-bench-lying-leg-raise",
+  "flutter-kicks",
+  "gorilla-chin-crunch",
+  "hanging-leg-raise",
+  "hanging-pike",
+  "hyperextensions-with-no-hyperextension-bench",
+  "incline-push-up-close-grip",
+  "incline-push-up-medium",
+  "incline-push-up-reverse-grip",
+  "incline-push-up-wide",
+  "leg-lift",
+  "lying-crossover",
+  "lying-glute",
+  "lying-prone-quadriceps",
+  "natural-glute-ham-raise",
+  "overhead-triceps",
+  "pullups",
+  "push-ups-with-feet-elevated",
+  "russian-twist",
+  "seated-biceps",
+  "seated-flat-bench-leg-pull-in",
+  "seated-front-deltoid",
+  "seated-glute",
+  "seated-leg-tucks",
+  "sit-up",
+  "standing-towel-triceps-extension",
+  "step-up-with-knee-raise",
+  "v-bar-pullup",
+  "wide-grip-rear-pull-up",
+  "wind-sprints"
+ ]
+}

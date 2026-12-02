@@ -118,6 +118,7 @@ struct MainTabs: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var showLogFood = false
     @State private var walkLaunch: WalkProgram?
+    @State private var greeting: CoachGreeting?
     @Query(sort: \WeightEntry.date, order: .reverse) private var weights: [WeightEntry]
     private let watch = WatchLink.shared
 
@@ -158,7 +159,7 @@ struct MainTabs: View {
             Task { try? await Task.sleep(for: .milliseconds(450)); presenter.isPresented = true }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let workout = activeWorkouts.first, !presenter.isPresented {
+            if let workout = activeWorkouts.first, workout.clockStarted, !presenter.isPresented, tab != .coach {
                 ActiveWorkoutBar(workout: workout) { presenter.isPresented = true }
                     .padding(.horizontal, 12)
                     .padding(.bottom, 56)
@@ -166,6 +167,11 @@ struct MainTabs: View {
             }
         }
         .sheet(isPresented: $presenter.isPresented, onDismiss: {
+            // Closed a workout she never started: don't leave it parked in the bar.
+            if let w = activeWorkouts.first, !w.clockStarted,
+               !w.exercises.contains(where: { $0.sets.contains(where: \.isDone) }), !w.warmupDone {
+                WorkoutActions.discard(w, in: context)
+            }
             if let s = presenter.pendingSummary {
                 presenter.pendingSummary = nil
                 presenter.summary = s
@@ -190,9 +196,24 @@ struct MainTabs: View {
                                                     bodyWeightKg: weights.first?.kg ?? profile.startWeightKg, firstName: profile.name,
                                                     stepsToday: Walking.steps(on: Date(), data), stepGoal: data.stepGoal))
         }
+        .overlay {
+            if let g = greeting {
+                CoachGreetingOverlay(greeting: g, profile: profile, act: { action in
+                    withAnimation(.snappy) { greeting = nil }
+                    switch action {
+                    case .workout: tab = .workout
+                    case .logMeal: showLogFood = true
+                    case .today, .askName: tab = .today
+                    }
+                }, close: { withAnimation(.snappy) { greeting = nil } })
+                .transition(.opacity)
+                .zIndex(10)
+            }
+        }
         .onOpenURL { url in if let route = AppRoute(url: url) { open(route) } }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active, let route = WidgetSync.takePendingRoute() { open(route) }
+            if phase == .active, let route = WidgetSync.takePendingRoute() { open(route); return }
+            if phase == .active { showGreetingIfDue() }
         }
         .onAppear {
             if profile.assessment == nil && !assessmentPrompted {
@@ -202,6 +223,7 @@ struct MainTabs: View {
                 showCoachPicker = true
             }
             Coach.repairPlan(profile: profile, context: context)
+            showGreetingIfDue()
         }
         .onChange(of: showAssessment) { _, showing in
             if !showing && !CoachSettings.shared.hasChosen {
@@ -225,6 +247,19 @@ struct MainTabs: View {
 }
 
 extension MainTabs {
+    /// The coach says hello when the app opens (not over setup screens or a workout).
+    func showGreetingIfDue() {
+        guard greeting == nil, CoachGreeting.isDue, CoachSettings.shared.hasChosen, profile.assessment != nil,
+              !showAssessment, !showCoachPicker, !presenter.isPresented, !coach.isPresented else { return }
+        CoachGreeting.markShown()
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            let g = await CoachGreeting.make(profile: profile, context: context)
+            guard !presenter.isPresented, !coach.isPresented, !showAssessment, !showCoachPicker else { return }
+            withAnimation(.snappy) { greeting = g }
+        }
+    }
+
     /// Opens the screen a widget, control or link asked for.
     func open(_ route: AppRoute) {
         switch route {

@@ -117,6 +117,15 @@ struct OnboardingView: View {
         VStack(spacing: 8) {
             header("About you", "This sets your daily calorie budget.")
             Form {
+                Section {
+                    TextField("Your name or nickname", text: $profile.name)
+                        .textContentType(.givenName)
+                        .submitLabel(.done)
+                } header: {
+                    Text("What should your coach call you?")
+                } footer: {
+                    Text("Your coach will call you this. You can change it anytime in Coach style.")
+                }
                 Picker("Sex", selection: Binding(get: { profile.sex }, set: { profile.sex = $0 })) {
                     ForEach(Sex.allCases) { Text($0.label).tag($0) }
                 }

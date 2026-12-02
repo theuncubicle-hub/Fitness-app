@@ -13,6 +13,8 @@ struct ExerciseInfo: Identifiable, Hashable, Decodable {
     let secondary: [String]
     let steps: [String]
     let frames: Int
+    /// Use another exercise's demo photos (when this one's own photos don't match).
+    var photoID: String? = nil
 
     var primaryMuscle: String { primary.first?.capitalized ?? "Other" }
     var equipmentLabel: String { equipment.capitalized }
@@ -45,7 +47,7 @@ final class ExerciseLibrary {
         if let url = Bundle.main.url(forResource: "exercises", withExtension: "json"),
            let data = try? Data(contentsOf: url),
            let list = try? JSONDecoder().decode([ExerciseInfo].self, from: data) {
-            all = list + ExtraMoves.infos + ActivityCatalog.infos
+            all = ExerciseFixes.apply(to: list) + ExtraMoves.infos + ActivityCatalog.infos
         } else {
             all = ExtraMoves.infos + ActivityCatalog.infos
         }
@@ -59,7 +61,7 @@ final class ExerciseLibrary {
 
     func imageURL(_ exercise: ExerciseInfo, frame: Int) -> URL? {
         guard frame < exercise.frames else { return nil }
-        return mediaURL?.appendingPathComponent("\(exercise.id)_\(frame).jpg")
+        return mediaURL?.appendingPathComponent("\(exercise.photoID ?? exercise.id)_\(frame).jpg")
     }
 
     private let cache = NSCache<NSString, UIImage>()
@@ -186,5 +188,65 @@ enum BodyArea {
         case .other: hex = 0x56686C
         }
         return Color(uiColor: UIColor(hex: hex))
+    }
+}
+
+
+/// Corrections to the bundled exercise library: a few entries had photos and steps for a different
+/// (gym) exercise with the same name, some "no equipment" moves actually need gear, and home moves we added.
+enum ExerciseFixes {
+    private struct Fix: Decodable {
+        let name: String?
+        let equipment: String?
+        let steps: [String]?
+        /// Absent keeps the original photos, "" means no photo (show the icon), anything else borrows that exercise's photos.
+        let photo: String?
+    }
+    private struct Added: Decodable {
+        let id: String
+        let name: String
+        let equipment: String
+        let primary: [String]
+        let secondary: [String]
+        let photo: String?
+        let category: String?
+        let steps: [String]
+    }
+    private struct File: Decodable {
+        let fixes: [String: Fix]
+        let added: [Added]
+        let retagOther: [String]
+    }
+
+    static func apply(to list: [ExerciseInfo]) -> [ExerciseInfo] {
+        guard let url = Bundle.main.url(forResource: "exercise_fixes", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let file = try? JSONDecoder().decode(File.self, from: data) else { return list }
+        let byID = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let retag = Set(file.retagOther)
+        var out = list.map { e -> ExerciseInfo in
+            if let f = file.fixes[e.id] {
+                var photo: String? = nil
+                var frames = e.frames
+                if let p = f.photo {
+                    if p.isEmpty { frames = 0 } else { photo = p; frames = byID[p]?.frames ?? 0 }
+                }
+                return ExerciseInfo(id: e.id, name: f.name ?? e.name, category: e.category, equipment: f.equipment ?? e.equipment,
+                                    level: e.level, primary: e.primary, secondary: e.secondary, steps: f.steps ?? e.steps,
+                                    frames: frames, photoID: photo)
+            }
+            if retag.contains(e.id) {
+                return ExerciseInfo(id: e.id, name: e.name, category: e.category, equipment: "other", level: e.level,
+                                    primary: e.primary, secondary: e.secondary, steps: e.steps, frames: e.frames)
+            }
+            return e
+        }
+        for a in file.added where byID[a.id] == nil {
+            let frames = a.photo.flatMap { byID[$0]?.frames } ?? 0
+            out.append(ExerciseInfo(id: a.id, name: a.name, category: a.category ?? "strength", equipment: a.equipment,
+                                    level: "beginner", primary: a.primary, secondary: a.secondary, steps: a.steps,
+                                    frames: frames, photoID: a.photo))
+        }
+        return out
     }
 }

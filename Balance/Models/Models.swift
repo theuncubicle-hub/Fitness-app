@@ -403,7 +403,7 @@ enum AppSchema {
         UserProfile.self, FoodItem.self, FoodEntry.self, WeightEntry.self,
         Routine.self, RoutineExercise.self, Workout.self, WorkoutExercise.self, WorkoutSet.self,
         CustomExercise.self, EquipmentProfile.self, StoredDoc.self,
-        CoachMemory.self, BodyMeasurement.self,
+        CoachMemory.self, BodyMeasurement.self, ChatEntry.self,
     ]
 }
 
@@ -415,6 +415,31 @@ final class CoachMemory {
     var createdAt: Date = Date()
 
     init(text: String) { self.text = text }
+}
+
+/// One saved message in the coach conversation, kept on this iPhone until she clears it.
+@Model
+final class ChatEntry {
+    var id: UUID = UUID()
+    var date: Date = Date()
+    var fromUser: Bool = false
+    var text: String = ""
+    var question: String = ""
+    var fromRules: Bool = false
+    var offersSave: Bool = false
+
+    init(_ m: ChatMessage) {
+        date = m.date
+        fromUser = m.fromUser
+        text = m.text
+        question = m.question
+        fromRules = m.fromRules
+        offersSave = m.offersSave
+    }
+
+    var message: ChatMessage {
+        ChatMessage(fromUser: fromUser, text: text, question: question, offersSave: offersSave, fromRules: fromRules, date: date)
+    }
 }
 
 /// Body measurements, stored in centimeters. Empty spots stay nil (unknown, not zero).

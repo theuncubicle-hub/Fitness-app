@@ -177,6 +177,7 @@ struct CoachStyleView: View {
     @State private var editing: CoachMemory?
     @State private var confirmClear = false
     @State private var voiceRefresh = 0
+    @AppStorage(CoachGreeting.enabledKey) private var greetOnOpen = true
     @Bindable private var settings = CoachSettings.shared
 
     var body: some View {
@@ -195,9 +196,11 @@ struct CoachStyleView: View {
                     slider("Humor", "Serious", "Playful", $settings.humor)
                     slider("Intensity", "Gentle", "Push me", $settings.intensity)
                     slider("Accountability", "Gentle nudges", "Direct", $settings.accountability)
-                    TextField("What should \(p.name) call you?", text: $settings.callMe)
+                    TextField("What should \(p.name) call you?", text: Binding(get: { settings.callMe.isEmpty ? profile.name : settings.callMe },
+                                                                          set: { settings.callMe = $0; profile.name = $0 }))
+                    Toggle("Greet me when I open the app", isOn: $greetOnOpen)
                 } footer: {
-                    Text("\(p.name) keeps the same personality and safety rules. These just fine-tune the tone.")
+                    Text("\(p.name) calls you by this name. The style settings fine-tune the tone; personality and safety rules stay the same.")
                 }
 
                 Section {

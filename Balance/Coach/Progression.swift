@@ -57,6 +57,17 @@ enum Coach {
             return
         }
         let input = Coach.input(profile: profile, context: context)
+        // Home moves were added for movements that had no option without gym gear (back pulldowns,
+        // hamstrings, triceps and more). Rebuild once for people whose plan was missing them.
+        let homeKey = "homeMovesApplied"
+        if !UserDefaults.standard.bool(forKey: homeKey) {
+            UserDefaults.standard.set(true, forKey: homeKey)
+            let gymPull: Set<String> = ["cableMachine", "latPulldown", "pullUpBar", "bands"]
+            if input.equipment.isDisjoint(with: gymPull) {
+                rebuildPlan(profile: profile, context: context)
+                return
+            }
+        }
         let have = input.equipment.union([""])
         var changed = false
         for d in plan.days.indices {
