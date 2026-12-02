@@ -436,7 +436,7 @@ struct CoachVoicePickerView: View {
                             Text("Right now: \(CoachVoice.label(CoachVoice.shared.automaticVoice(for: persona)))").font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        if selected == auto { Image(systemName: "checkmark").foregroundStyle(Theme.brand).fontWeight(.semibold) }
+                        if selected == auto { Image(systemName: "checkmark").foregroundStyle(Color.brand).fontWeight(.semibold) }
                     }
                 }
             }
@@ -485,8 +485,8 @@ struct CoachVoicePickerView: View {
             Button { CoachVoice.shared.speak(persona.greeting, as: persona, using: v) } label: {
                 Image(systemName: "play.fill").font(.footnote)
                     .frame(width: 36, height: 36)
-                    .background(Theme.brand.opacity(0.15), in: Circle())
-                    .foregroundStyle(Theme.brand)
+                    .background(Color.brand.opacity(0.15), in: Circle())
+                    .foregroundStyle(Color.brand)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Hear \(CoachVoice.label(v))")
@@ -499,7 +499,7 @@ struct CoachVoicePickerView: View {
                         }
                     }
                     Spacer()
-                    if selected == v.identifier { Image(systemName: "checkmark").foregroundStyle(Theme.brand).fontWeight(.semibold) }
+                    if selected == v.identifier { Image(systemName: "checkmark").foregroundStyle(Color.brand).fontWeight(.semibold) }
                 }
                 .contentShape(Rectangle())
             }
