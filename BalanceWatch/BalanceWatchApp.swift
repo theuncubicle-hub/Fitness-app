@@ -47,6 +47,9 @@ struct StartView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 10) {
+                if let next = WaterLink.shared.nextWorkout, !next.exercises.isEmpty {
+                    PlanStartCard(workout: next)
+                }
                 WaterCard()
                 startButton("Strength", symbol: "dumbbell.fill", activity: .traditionalStrengthTraining)
                 startButton("Functional", symbol: "figure.cross.training", activity: .functionalStrengthTraining)
@@ -79,7 +82,8 @@ struct SessionView: View {
 
     var body: some View {
         TabView {
-            if manager.nextUp != nil || manager.countdownEnd != nil { setsPage }
+            if PlanSession.shared.isActive { PlanSetPage() }
+            else if manager.nextUp != nil || manager.countdownEnd != nil { setsPage }
             metricsPage
             controlsPage
         }
@@ -166,7 +170,9 @@ struct SessionView: View {
             }
         }
         .confirmationDialog("End workout?", isPresented: $confirmEnd) {
-            Button("End workout", role: .destructive) { manager.end() }
+            Button(PlanSession.shared.isActive ? "Finish and save" : "End workout", role: .destructive) {
+                if PlanSession.shared.isActive { PlanSession.shared.finish() } else { manager.end() }
+            }
         }
     }
 }
@@ -231,5 +237,106 @@ struct WaterCard: View {
         .frame(maxWidth: .infinity)
         .multilineTextAlignment(.center)
         .padding(.vertical, 6)
+    }
+}
+
+
+/// Today's planned workout, ready to run on the watch alone.
+struct PlanStartCard: View {
+    let workout: WatchPlanWorkout
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text("TODAY").font(.caption2.weight(.bold)).foregroundStyle(Color(red: 0.56, green: 0.78, blue: 1))
+            Text(workout.name).font(.headline).lineLimit(1)
+            Text("\(workout.focus) · \(workout.exercises.count) moves").font(.caption2).foregroundStyle(.secondary)
+                .lineLimit(2).multilineTextAlignment(.center)
+            Button { PlanSession.shared.start(workout) } label: {
+                Text("Start on Watch").font(.headline).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Color(red: 0.05, green: 0.49, blue: 0.48))
+            .padding(.top, 6)
+            Text("No phone needed").font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .multilineTextAlignment(.center)
+        .padding(.vertical, 6)
+    }
+}
+
+/// One set at a time: turn the Digital Crown to change weight or reps, tap Done set.
+struct PlanSetPage: View {
+    private let session = PlanSession.shared
+    private let manager = WorkoutManager.shared
+    private enum Field { case weight, reps }
+    @State private var field: Field = .weight
+    @State private var crown: Double = 0
+    @State private var confirmFinish = false
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.5)) { context in
+            VStack(spacing: 4) {
+                if let end = manager.countdownEnd, end > context.date {
+                    Text("REST").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+                    Text(end.timeIntervalSince(context.date).rounded(.up).watchClock)
+                        .font(.system(size: 40, weight: .semibold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(Color.accentColor)
+                    if let e = session.current {
+                        Text("Next: \(e.name)").font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                    Button("Skip rest") { manager.clearRest() }.font(.footnote)
+                } else if let e = session.current, let plan = session.plan {
+                    Text("\(e.name.uppercased()) · SET \(session.setIndex + 1) OF \(e.sets)")
+                        .font(.caption2.weight(.bold)).foregroundStyle(Color(red: 0.56, green: 0.78, blue: 1))
+                        .lineLimit(2).multilineTextAlignment(.center)
+                    HStack(spacing: 6) {
+                        if e.weight > 0 || session.weight > 0 {
+                            valueChip(Self.format(session.weight) + " " + plan.unit, selected: field == .weight) { select(.weight) }
+                        }
+                        valueChip("\(session.reps) \(e.timed ? "sec" : "reps")", selected: field == .reps || (e.weight == 0 && session.weight == 0)) { select(.reps) }
+                    }
+                    Text(manager.metrics.heartRate > 0 ? "♥ \(Int(manager.metrics.heartRate))" : "Turn the Crown to change")
+                        .font(.caption2).foregroundStyle(.secondary)
+                    Button { session.doneSet() } label: {
+                        Label("Done set", systemImage: "checkmark").font(.headline).frame(maxWidth: .infinity)
+                    }
+                    .tint(.green)
+                    Button("Skip move") { session.skipExercise() }.font(.caption2).buttonStyle(.plain).foregroundStyle(.secondary)
+                } else {
+                    Image(systemName: "checkmark.seal.fill").font(.title).foregroundStyle(.green)
+                    Text("All sets done").font(.headline)
+                    Button("Finish and save") { session.finish() }.tint(.green)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .focusable()
+        .digitalCrownRotation($crown, from: -1000, through: 1000, by: 1, sensitivity: .low, isContinuous: true, isHapticFeedbackEnabled: true)
+        .onChange(of: crown) { old, new in
+            let delta = Int((new - old).rounded())
+            guard delta != 0 else { return }
+            let usesWeight = (session.current?.weight ?? 0) > 0 || session.weight > 0
+            if field == .weight && usesWeight {
+                session.weight = max(0, session.weight + Double(delta) * session.step)
+            } else {
+                session.reps = max(1, session.reps + delta)
+            }
+        }
+    }
+
+    private func select(_ f: Field) { field = f }
+
+    private func valueChip(_ text: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(text).font(.system(.title3, design: .rounded).weight(.bold)).minimumScaleFactor(0.6).lineLimit(1)
+                .padding(.horizontal, 8).padding(.vertical, 4)
+                .background(selected ? Color.accentColor.opacity(0.35) : Color.white.opacity(0.12), in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    static func format(_ v: Double) -> String {
+        v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v)
     }
 }

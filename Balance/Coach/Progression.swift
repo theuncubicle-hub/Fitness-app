@@ -21,13 +21,17 @@ enum Coach {
     static func save(_ plan: TrainingPlan, in context: ModelContext) {
         DocStore.save(plan, key: TrainingPlan.storeKey, in: context)
         try? context.save()
+        Task { @MainActor in WatchPlanSync.publish() }
     }
 
     /// Builds a new plan, keeping working weights for exercises she was already doing.
     @discardableResult
     static func rebuildPlan(profile: UserProfile, context: ModelContext) -> TrainingPlan {
-        let input = Coach.input(profile: profile, context: context)
-        var plan = ProgramEngine.makePlan(input, profileID: EquipmentProfile.active(in: context)?.id)
+        var input = Coach.input(profile: profile, context: context)
+        let program = ReadyProgram.current
+        let templates = program.apply(to: &input)
+        var plan = ProgramEngine.makePlan(input, profileID: EquipmentProfile.active(in: context)?.id, templates: templates)
+        if program != .split { plan.name = program.title }
         if let old = self.plan(in: context) {
             var known: [String: PlanItem] = [:]
             for item in old.days.flatMap(\.items) { known[item.exerciseID] = item }
@@ -108,7 +112,15 @@ enum Coach {
         workout.planDayID = day.id
         workout.clockStarted = false
         context.insert(workout)
-        for (order, item) in day.items.enumerated() {
+        let plan = Coach.plan(in: context)
+        let phase = ProgramPhase.position(plan: plan).phase
+        var items = day.items
+        if let plan, !day.isActive {
+            let merged = MissedDay.takeMerged(plan: plan).filter { m in !items.contains { $0.exerciseID == m.exerciseID } }
+            items.append(contentsOf: merged)
+        }
+        for (order, raw) in items.enumerated() {
+            let item = phase.adjust(raw)
             let info = ExerciseLibrary.shared.exercise(item.exerciseID)
             let we = WorkoutExercise(exerciseID: item.exerciseID, name: info?.name ?? "Exercise", order: order, restSeconds: item.rest)
             we.planItemID = item.id
@@ -142,6 +154,11 @@ enum Coach {
             var item = plan.days[dayIndex].items[i]
             let done = we.sets.filter { $0.isDone && $0.kind == .normal }
             guard !done.isEmpty else { continue }
+            // Deload week is lighter on purpose: don't learn weights or reps from it.
+            if ProgramPhase.position(plan: plan, at: workout.startedAt).phase == .deload { continue }
+            // Targets for this phase (Build and Strength use fewer reps than the plan's base range).
+            let repLow = we.repLow > 0 ? we.repLow : item.repLow
+            let repHigh = we.repHigh > 0 ? we.repHigh : item.repHigh
             let name = we.name
 
             if coachEx.load.usesWeight {
@@ -151,8 +168,8 @@ enum Coach {
             // How hard it felt (RPE, if she rated sets): a max-effort day isn't the day to add weight.
             let rated = done.map(\.rpe).filter { $0 > 0 }
             let veryHard = !rated.isEmpty && Double(rated.reduce(0, +)) / Double(rated.count) >= 9.5
-            let allTop = done.count >= item.sets && done.allSatisfy { $0.reps >= item.repHigh } && !veryHard
-            let anyLow = done.contains { $0.reps < item.repLow }
+            let allTop = done.count >= item.sets && done.allSatisfy { $0.reps >= repHigh } && !veryHard
+            let anyLow = done.contains { $0.reps < repLow }
 
             if allTop {
                 item.strikes = 0
@@ -164,11 +181,11 @@ enum Coach {
                         item.weightKg += ProgramEngine.increment(for: coachEx, metric: metric)
                     }
                     if item.weightKg <= old + 0.05 {
-                        let msg = "You hit \(item.repHigh) reps on every set with your heaviest weight here. Keep it, slow each rep down to 3 seconds on the way down, and add a pause at the bottom. A heavier weight would be the next step up."
+                        let msg = "You hit \(repHigh) reps on every set with your heaviest weight here. Keep it, slow each rep down to 3 seconds on the way down, and add a pause at the bottom. A heavier weight would be the next step up."
                         item.lastChange = msg
                         notes.append(CoachNote(title: "Outgrowing your weights: \(name)", body: msg, kind: "progress"))
                     } else {
-                        let msg = "You hit \(item.repHigh) reps on every set at \(Units.weight(old, metric: metric, decimals: 0)). Next time try \(Units.weight(item.weightKg, metric: metric, decimals: 0)) and aim for \(item.repLow)–\(item.repHigh) reps again. That's progressive overload: small steps up, done automatically."
+                        let msg = "You hit \(repHigh) reps on every set at \(Units.weight(old, metric: metric, decimals: 0)). Next time try \(Units.weight(item.weightKg, metric: metric, decimals: 0)) and aim for \(repLow)–\(repHigh) reps again. That's progressive overload: small steps up, done automatically."
                         item.lastChange = msg
                         notes.append(CoachNote(title: "Add weight: \(name)", body: msg, kind: "progress"))
                     }

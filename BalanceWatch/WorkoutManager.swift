@@ -33,14 +33,22 @@ final class WorkoutManager: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBui
         try? await store.requestAuthorization(toShare: share, read: read)
     }
 
-    func start(activity: HKWorkoutActivityType = .traditionalStrengthTraining) {
+    func start(activity: HKWorkoutActivityType = .traditionalStrengthTraining, mirror: Bool = true, title: String? = nil) {
         let config = HKWorkoutConfiguration()
         config.activityType = activity
         config.locationType = .indoor
-        start(configuration: config)
+        if let title { self.title = title }
+        start(configuration: config, mirror: mirror)
     }
 
-    func start(configuration: HKWorkoutConfiguration) {
+    /// Rest timer for workouts run on the watch alone. Taps in the last 5 seconds, buzzes at zero.
+    func startRest(seconds: Int) {
+        setCountdown(label: "Rest", until: Date().addingTimeInterval(TimeInterval(seconds)))
+    }
+
+    func clearRest() { setCountdown(label: "", until: nil) }
+
+    func start(configuration: HKWorkoutConfiguration, mirror: Bool = true) {
         guard session == nil else { return }
         Task { @MainActor in
             await requestAuthorization()
@@ -59,7 +67,8 @@ final class WorkoutManager: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBui
                 session.startActivity(with: start)
                 try await builder.beginCollection(at: start)
                 // Let the iPhone show live numbers and end the workout from there.
-                try? await session.startMirroringToCompanionDevice()
+                // Plan workouts run on the watch alone and sync when they're done.
+                if mirror { try? await session.startMirroringToCompanionDevice() }
             } catch {
                 self.lastError = "Couldn't start the workout."
                 self.reset()

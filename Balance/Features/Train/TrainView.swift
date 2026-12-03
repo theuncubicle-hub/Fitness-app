@@ -23,6 +23,7 @@ struct TrainView: View {
     @State private var showStretch = false
     @State private var addOn: AddOnWorkout?
     @State private var guided: GuidedLaunchItem?
+    @State private var missedTick = 0
     @Query(sort: \WeightEntry.date, order: .reverse) private var weights: [WeightEntry]
     @Query private var memories: [CoachMemory]
 
@@ -45,6 +46,29 @@ struct TrainView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     PlanReader { plan in
                         if let plan {
+                            if let missed = MissedDay.missed(plan: plan, finished: history), missedTick >= 0 {
+                                MissedDayCard(day: missed, due: MissedDay.dueDate(plan: plan, finished: history),
+                                              doToday: { MissedDay.dismissToday(); missedTick += 1; planDay = missed },
+                                              doShort: { startPlanDay(MissedDay.shortened(missed)) },
+                                              skip: { merge in MissedDay.skip(missed, merge: merge, context: context); missedTick += 1 })
+                            }
+                            NavigationLink { ProgramPhaseView(profile: profile) } label: {
+                                let pos = ProgramPhase.position(plan: plan)
+                                HStack(spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text("YOUR PROGRAM").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+                                        Text(pos.label).font(.subheadline.weight(.semibold))
+                                        HStack(spacing: 3) {
+                                            ForEach(0..<pos.phase.length, id: \.self) { i in
+                                                Capsule().fill(i < pos.week ? Color.brand : Color.secondary.opacity(0.2)).frame(height: 6)
+                                            }
+                                        }
+                                    }
+                                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                                }
+                                .card(padding: 16)
+                            }
+                            .buttonStyle(.plain)
                             WeekPlanCard(plan: plan, profile: profile, open: { planDay = $0 }, addExtra: { showExtra = true },
                                          startRoutine: { r, dayID in start(r, planDayID: dayID) })
                                 .sheet(isPresented: $showExtra) {
@@ -100,9 +124,19 @@ struct TrainView: View {
                     }
                     .buttonStyle(.plain)
 
+                    NavigationLink { WorkoutHistoryView(profile: profile) } label: {
+                        HStack {
+                            Label("History and records", systemImage: "clock.arrow.circlepath").font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text("Strength · Cardio").font(.caption).foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        }
+                        .card(padding: 16)
+                    }
+                    .buttonStyle(.plain)
                     if !history.isEmpty {
-                        SectionTitle(title: "History")
-                        ForEach(history.prefix(20)) { workout in
+                        SectionTitle(title: "Recent")
+                        ForEach(history.prefix(3)) { workout in
                             NavigationLink { WorkoutDetailView(workout: workout, profile: profile) } label: {
                                 WorkoutSummaryRow(workout: workout, metric: profile.usesMetric)
                             }
@@ -174,6 +208,15 @@ struct TrainView: View {
         guard active.isEmpty else { showActiveAlert = true; return }
         let workout = WorkoutActions.start(routine: routine, in: context)
         if let planDayID { workout.planDayID = planDayID }
+        Haptics.success()
+        presenter.isPresented = true
+    }
+
+    private func startPlanDay(_ day: PlanDay) {
+        guard active.isEmpty else { showActiveAlert = true; return }
+        MissedDay.dismissToday()
+        missedTick += 1
+        Coach.startWorkout(day: day, in: context)
         Haptics.success()
         presenter.isPresented = true
     }

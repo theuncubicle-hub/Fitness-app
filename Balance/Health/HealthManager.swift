@@ -33,6 +33,7 @@ final class HealthManager {
         var set = Set<HKObjectType>(shareTypes.map { $0 as HKObjectType })
         set.insert(HKQuantityType(.stepCount))
         set.insert(HKQuantityType(.heartRate))
+        set.insert(HKQuantityType(.distanceCycling))
         return set
     }
 
@@ -227,6 +228,52 @@ final class HealthManager {
     }
 
     /// Opens the workout app on her Apple Watch.
+    /// A cardio workout saved to Health by another app or the Watch's Workout app.
+    struct CardioItem: Identifiable, Hashable {
+        let id: UUID
+        let name: String
+        let symbol: String
+        let start: Date
+        let minutes: Double
+        let distanceM: Double
+        let kcal: Double
+    }
+
+    /// Walks, runs, rides and other cardio from the last `days` days that didn't come from Balance.
+    func recentCardio(days: Int = 90) async -> [CardioItem] {
+        guard isEnabled, isAvailable else { return [] }
+        let start = Calendar.current.date(byAdding: .day, value: -days, to: Date()) ?? Date()
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: Date())
+        let descriptor = HKSampleQueryDescriptor(predicates: [.workout(predicate)],
+                                                 sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)], limit: 200)
+        guard let results = try? await descriptor.result(for: store) else { return [] }
+        let mine = Bundle.main.bundleIdentifier ?? ""
+        return results.compactMap { w -> CardioItem? in
+            if w.sourceRevision.source.bundleIdentifier.hasPrefix(mine) { return nil }
+            let type = w.workoutActivityType
+            if [.traditionalStrengthTraining, .functionalStrengthTraining, .coreTraining, .flexibility, .yoga, .pilates, .mindAndBody, .cooldown].contains(type) { return nil }
+            let (name, symbol): (String, String) = {
+                switch type {
+                case .walking: return ("Walk", "figure.walk")
+                case .running: return ("Run", "figure.run")
+                case .cycling: return ("Ride", "figure.outdoor.cycle")
+                case .hiking: return ("Hike", "figure.hiking")
+                case .swimming: return ("Swim", "figure.pool.swim")
+                case .elliptical: return ("Elliptical", "figure.elliptical")
+                case .rowing: return ("Row", "figure.rower")
+                case .stairClimbing, .stairs: return ("Stairs", "figure.stairs")
+                case .highIntensityIntervalTraining: return ("HIIT", "figure.highintensity.intervaltraining")
+                case .dance: return ("Dance", "figure.dance")
+                default: return ("Cardio", "heart.circle")
+                }
+            }()
+            let dist = w.statistics(for: HKQuantityType(.distanceWalkingRunning))?.sumQuantity()?.doubleValue(for: .meter())
+                ?? w.statistics(for: HKQuantityType(.distanceCycling))?.sumQuantity()?.doubleValue(for: .meter()) ?? 0
+            let kcal = w.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0
+            return CardioItem(id: w.uuid, name: name, symbol: symbol, start: w.startDate, minutes: w.duration / 60, distanceM: dist, kcal: kcal)
+        }
+    }
+
     func startWatchWorkout(activity: HKWorkoutActivityType = .traditionalStrengthTraining, indoor: Bool = true) {
         guard isEnabled, isAvailable else { return }
         let config = HKWorkoutConfiguration()

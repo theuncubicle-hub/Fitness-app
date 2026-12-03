@@ -121,13 +121,13 @@ enum ProgramEngine {
 
     // MARK: Plan generation
 
-    static func makePlan(_ input: CoachInput, profileID: UUID?) -> TrainingPlan {
+    static func makePlan(_ input: CoachInput, profileID: UUID?, templates custom: [DayTemplate]? = nil) -> TrainingPlan {
         var a = input.assessment
         if a.pregnantOrPostpartum { a.level = min(a.level, .novice) }
         var input = input
         input.assessment = a
-        let days = min(6, max(2, a.targetDays))
-        let templates = dayTemplates(level: a.level, days: days, goal: a.goal, targeted: a.usesTargetedSplit)
+        let days = custom?.count ?? min(6, max(2, a.targetDays))
+        let templates = custom ?? dayTemplates(level: a.level, days: days, goal: a.goal, targeted: a.usesTargetedSplit)
         var planDays: [PlanDay] = []
         for t in templates {
             var used = Set<String>()
