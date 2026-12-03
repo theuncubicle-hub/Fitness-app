@@ -24,6 +24,14 @@ struct WorkoutDoneView: View {
                         StatValue(value: Units.weight(summary.volumeKg, metric: profile.usesMetric, decimals: 0), caption: "Volume")
                     }
                     .card()
+                    if !summary.records.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label(summary.records.count == 1 ? "New personal record" : "\(summary.records.count) new personal records", systemImage: "trophy.fill")
+                                .font(.headline).foregroundStyle(.orange)
+                            ForEach(summary.records, id: \.self) { Text($0).font(.subheadline) }
+                        }
+                        .card()
+                    }
                     if !summary.notes.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             Label("Coach notes", systemImage: "sparkles").font(.headline)

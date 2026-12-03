@@ -18,6 +18,8 @@ struct ActiveWorkoutView: View {
     @State private var guided: GuidedLaunch?
     @State private var warmMoves: [FlexMove] = []
     @State private var coolMoves: [FlexMove] = []
+    @State private var swapping: WorkoutExercise?
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(WorkoutPresenter.self) private var presenter
     private let rest = RestTimer.shared
     private let watch = WatchLink.shared
@@ -32,13 +34,19 @@ struct ActiveWorkoutView: View {
                     if !workout.exercises.isEmpty {
                         routineRow(warmUp: true)
                     }
-                    ForEach(workout.orderedExercises) { exercise in
+                    let ordered = workout.orderedExercises
+                    ForEach(Array(ordered.enumerated()), id: \.element.persistentModelID) { i, exercise in
                         ExerciseBlock(exercise: exercise,
                                       info: ExerciseLibrary.shared.exercise(exercise.exerciseID, custom: custom),
                                       metric: profile.usesMetric,
+                                      superset: supersetInfo(i, ordered),
                                       showInfo: { infoFor = $0 },
                                       askCoach: { chatTopic = ChatTopic(question: nil, exercise: $0) },
-                                      remove: { context.delete(exercise) })
+                                      remove: { context.delete(exercise) },
+                                      move: { move(i, by: $0, ordered) },
+                                      swap: { swapping = exercise },
+                                      toggleSuperset: { toggleSuperset(i, ordered) },
+                                      canMoveUp: i > 0, canMoveDown: i < ordered.count - 1)
                     }
                     Button { showPicker = true } label: {
                         Label("Add exercises", systemImage: "plus").frame(maxWidth: .infinity)
@@ -92,6 +100,16 @@ struct ActiveWorkoutView: View {
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(item: $swapping) { ex in
+                ExercisePickerView { ids in
+                    guard let id = ids.first else { return }
+                    WorkoutActions.swap(ex, to: id, in: context)
+                }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                // Keep every set safe if the app is closed or the phone dies mid-workout.
+                if phase != .active { try? context.save() }
+            }
             .sheet(isPresented: $showPicker) {
                 ExercisePickerView { ids in
                     for id in ids { WorkoutActions.add(exerciseID: id, to: workout, in: context) }
@@ -251,12 +269,52 @@ struct ActiveWorkoutView: View {
             .stroke(Color.positive, lineWidth: done ? 2 : 0))
     }
 
+    /// Letter and place in a superset, if this exercise is in one.
+    private func supersetInfo(_ i: Int, _ list: [WorkoutExercise]) -> SupersetInfo? {
+        let g = list[i].supersetGroup
+        guard !g.isEmpty else { return nil }
+        let members = list.indices.filter { list[$0].supersetGroup == g }
+        guard members.count > 1, let pos = members.firstIndex(of: i) else { return nil }
+        return SupersetInfo(letter: g, position: pos + 1, isFirst: pos == 0, isLast: pos == members.count - 1)
+    }
+
+    private func move(_ i: Int, by delta: Int, _ list: [WorkoutExercise]) {
+        let j = i + delta
+        guard list.indices.contains(j) else { return }
+        var l = list
+        l.swapAt(i, j)
+        for (n, e) in l.enumerated() { e.order = n }
+        Haptics.tap()
+    }
+
+    /// Joins this exercise with the next one (or leaves its superset).
+    private func toggleSuperset(_ i: Int, _ list: [WorkoutExercise]) {
+        let e = list[i]
+        if !e.supersetGroup.isEmpty {
+            let g = e.supersetGroup
+            e.supersetGroup = ""
+            let rest = list.filter { $0.supersetGroup == g }
+            if rest.count < 2 { rest.forEach { $0.supersetGroup = "" } }
+        } else if i + 1 < list.count {
+            let used = Set(list.map(\.supersetGroup))
+            let letter = list[i + 1].supersetGroup.isEmpty
+                ? (["A", "B", "C", "D", "E", "F"].first { !used.contains($0) } ?? "A")
+                : list[i + 1].supersetGroup
+            e.supersetGroup = letter
+            list[i + 1].supersetGroup = letter
+            // Same rest for both; rest happens after the last one.
+            list[i + 1].restSeconds = max(list[i + 1].restSeconds, e.restSeconds)
+        }
+        Haptics.tap()
+    }
+
     private func finish() {
+        let records = PersonalRecords.records(in: workout, metric: profile.usesMetric, context: context)
         WorkoutActions.finish(workout, bodyWeightKg: weights.first?.kg ?? profile.startWeightKg, in: context)
         let notes = Coach.learn(from: workout, profile: profile, context: context)
         presenter.pendingSummary = WorkoutSummary(name: workout.name, duration: workout.duration,
                                                   sets: workout.completedSets.count, volumeKg: workout.volumeKg,
-                                                  planDayID: workout.planDayID, notes: notes)
+                                                  planDayID: workout.planDayID, notes: notes, records: records)
         Haptics.success()
         dismiss()
     }
@@ -269,15 +327,32 @@ struct ActiveWorkoutView: View {
 
 // MARK: - Exercise block
 
+struct SupersetInfo {
+    let letter: String
+    let position: Int
+    let isFirst: Bool
+    let isLast: Bool
+}
+
 struct ExerciseBlock: View {
     @Bindable var exercise: WorkoutExercise
     let info: ExerciseInfo?
     let metric: Bool
+    var superset: SupersetInfo? = nil
     var showInfo: (ExerciseInfo) -> Void
     var askCoach: (ExerciseInfo) -> Void = { _ in }
     var remove: () -> Void
+    var move: (Int) -> Void = { _ in }
+    var swap: () -> Void = {}
+    var toggleSuperset: () -> Void = {}
+    var canMoveUp = false
+    var canMoveDown = false
     @Environment(\.modelContext) private var context
     @State private var previous: [WorkoutSet] = []
+    @State private var best = PersonalRecords.Best()
+    @State private var rateSet: PersistentIdentifier?
+
+    private let supersetColor = Color(red: 0.48, green: 0.31, blue: 0.66)
 
     private var targetText: String? {
         guard exercise.repHigh > 0 else { return nil }
@@ -287,7 +362,17 @@ struct ExerciseBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let superset, superset.isFirst {
+                HStack(spacing: 8) {
+                    Text("SUPERSET \(superset.letter)").font(.caption2.weight(.heavy)).foregroundStyle(.white)
+                        .padding(.horizontal, 8).padding(.vertical, 3).background(supersetColor, in: Capsule())
+                    Text("Do one set of each, then rest").font(.caption).foregroundStyle(.secondary)
+                }
+            }
             HStack(spacing: 12) {
+                if let superset {
+                    Text("\(superset.letter)\(superset.position)").font(.caption.weight(.heavy)).foregroundStyle(supersetColor)
+                }
                 Button { if let info { showInfo(info) } } label: {
                     HStack(spacing: 12) {
                         ExerciseThumb(exercise: info, size: 44)
@@ -307,6 +392,11 @@ struct ExerciseBlock: View {
                             Button(s == 0 ? "Off" : TimeInterval(s).clock) { exercise.restSeconds = s }
                         }
                     }
+                    Button("Swap exercise", systemImage: "arrow.triangle.2.circlepath", action: swap)
+                    Button(superset == nil ? "Superset with next" : "Remove from superset",
+                           systemImage: superset == nil ? "link" : "link.badge.plus", action: toggleSuperset)
+                    if canMoveUp { Button("Move up", systemImage: "arrow.up") { move(-1) } }
+                    if canMoveDown { Button("Move down", systemImage: "arrow.down") { move(1) } }
                     Button("Remove exercise", systemImage: "trash", role: .destructive, action: remove)
                 } label: {
                     Image(systemName: "ellipsis").font(.subheadline.weight(.semibold))
@@ -339,7 +429,15 @@ struct ExerciseBlock: View {
             .background(Color.cardRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .card(padding: 14)
-        .task { previous = WorkoutActions.previousSets(for: exercise.exerciseID, excluding: exercise.workout, in: context) }
+        .overlay(alignment: .leading) {
+            if superset != nil {
+                RoundedRectangle(cornerRadius: 2).fill(supersetColor).frame(width: 4).padding(.vertical, 14)
+            }
+        }
+        .task {
+            previous = WorkoutActions.previousSets(for: exercise.exerciseID, excluding: exercise.workout, in: context)
+            best = PersonalRecords.best(for: exercise.exerciseID, excluding: exercise.workout, in: context)
+        }
     }
 
     @ViewBuilder private var cardioRows: some View {
@@ -383,8 +481,17 @@ struct ExerciseBlock: View {
 
                 ForEach(Array(exercise.orderedSets.enumerated()), id: \.element.persistentModelID) { index, set in
                     SetRow(item: set, number: workingNumber(index), previous: index < previous.count ? previous[index] : nil,
-                           metric: metric, restSeconds: exercise.restSeconds,
-                           delete: { context.delete(set) })
+                           metric: metric, restSeconds: superset == nil || superset?.isLast == true ? exercise.restSeconds : 0,
+                           delete: { context.delete(set) },
+                           completed: { rateSet = set.persistentModelID; try? context.save() })
+                    if let k = PersonalRecords.record(for: set, beating: best) {
+                        Label(PersonalRecords.label(k), systemImage: "trophy.fill")
+                            .font(.caption.weight(.bold)).foregroundStyle(.orange)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 40)
+                    }
+                    if rateSet == set.persistentModelID, set.isDone {
+                        RPEStrip(rpe: Binding(get: { set.rpe }, set: { set.rpe = $0; rateSet = nil }))
+                    }
                 }
             }
     }
@@ -405,12 +512,16 @@ struct SetRow: View {
     let metric: Bool
     let restSeconds: Int
     var delete: () -> Void
+    var completed: () -> Void = {}
 
     var body: some View {
         HStack(spacing: 6) {
             Menu {
                 Picker("Set type", selection: Binding(get: { item.kind }, set: { item.kind = $0 })) {
                     ForEach(SetKind.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                Menu("How hard (RPE): \(item.rpe == 0 ? "not rated" : "\(item.rpe)")") {
+                    ForEach([0, 5, 6, 7, 8, 9, 10], id: \.self) { r in Button(r == 0 ? "Not rated" : "\(r)") { item.rpe = r } }
                 }
                 Button("Delete set", systemImage: "trash", role: .destructive, action: delete)
             } label: {
@@ -483,6 +594,7 @@ struct SetRow: View {
         item.completedAt = item.isDone ? Date() : nil
         if item.isDone {
             Haptics.success()
+            completed()
             if restSeconds > 0 { RestTimer.shared.start(seconds: restSeconds) }
         } else {
             Haptics.tap()
@@ -576,5 +688,31 @@ struct CardioSetRow: View {
         }
         .padding(.vertical, 2)
         .background(item.isDone ? Color.positive.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+}
+
+
+/// "How hard was that?" right after a set. Optional; helps the coach pick next week's weights.
+struct RPEStrip: View {
+    @Binding var rpe: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text("How hard?").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                ForEach(5...10, id: \.self) { r in
+                    Button { rpe = r; Haptics.tap() } label: {
+                        Text("\(r)").font(.subheadline.weight(.semibold)).frame(width: 34, height: 30)
+                            .foregroundStyle(rpe == r ? Color.white : Color.primary)
+                            .background(rpe == r ? Color.brand : Color.cardRaised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Effort \(r) out of 10")
+                }
+            }
+            Text("8 = could do about 2 more reps. 10 = nothing left.").font(.caption2).foregroundStyle(.secondary)
+        }
+        .padding(.leading, 40)
+        .transition(.opacity)
     }
 }

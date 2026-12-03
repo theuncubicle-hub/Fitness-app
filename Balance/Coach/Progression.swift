@@ -148,7 +148,10 @@ enum Coach {
                 let used = done.map(\.weightKg).max() ?? item.weightKg
                 if used > 0 && abs(used - item.weightKg) > 0.4 { item.weightKg = used }
             }
-            let allTop = done.count >= item.sets && done.allSatisfy { $0.reps >= item.repHigh }
+            // How hard it felt (RPE, if she rated sets): a max-effort day isn't the day to add weight.
+            let rated = done.map(\.rpe).filter { $0 > 0 }
+            let veryHard = !rated.isEmpty && Double(rated.reduce(0, +)) / Double(rated.count) >= 9.5
+            let allTop = done.count >= item.sets && done.allSatisfy { $0.reps >= item.repHigh } && !veryHard
             let anyLow = done.contains { $0.reps < item.repLow }
 
             if allTop {

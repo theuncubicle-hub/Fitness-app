@@ -73,6 +73,15 @@ enum WorkoutActions {
         }
     }
 
+    /// Replaces an exercise with another, keeping its place, sets done so far and superset.
+    static func swap(_ exercise: WorkoutExercise, to id: String, in context: ModelContext) {
+        exercise.exerciseID = id
+        exercise.name = ExerciseLibrary.shared.exercise(id)?.name ?? exercise.name
+        for s in exercise.sets where !s.isDone { s.weightKg = 0; s.reps = 0 }
+        exercise.planItemID = ""
+        try? context.save()
+    }
+
     static func addSet(to exercise: WorkoutExercise, in context: ModelContext) {
         let last = exercise.orderedSets.last
         let set = WorkoutSet(order: (last?.order ?? -1) + 1, weightKg: last?.weightKg ?? 0, reps: last?.reps ?? 10)

@@ -294,6 +294,8 @@ final class WorkoutExercise {
     var planItemID: String = ""
     var repLow: Int = 0
     var repHigh: Int = 0
+    /// Exercises sharing a letter are a superset: do one set of each, then rest.
+    var supersetGroup: String = ""
     @Relationship(deleteRule: .cascade, inverse: \WorkoutSet.exercise)
     var sets: [WorkoutSet] = []
     var workout: Workout?
@@ -339,6 +341,8 @@ final class WorkoutSet {
     /// For cardio and sports: how long and how far.
     var durationSeconds: Double = 0
     var distanceMeters: Double = 0
+    /// How hard the set felt, 1–10 (0 = not rated). 8 means about 2 reps left.
+    var rpe: Int = 0
     var exercise: WorkoutExercise?
 
     init(order: Int, weightKg: Double = 0, reps: Int = 0) {

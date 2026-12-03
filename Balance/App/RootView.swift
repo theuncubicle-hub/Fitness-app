@@ -102,6 +102,7 @@ struct WorkoutSummary: Identifiable {
     let volumeKg: Double
     let planDayID: String
     let notes: [CoachNote]
+    var records: [String] = []
 }
 
 struct MainTabs: View {
