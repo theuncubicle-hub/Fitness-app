@@ -48,6 +48,7 @@ struct ExerciseDetailView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .card()
                     }
+                    if !showFull { ExerciseQuickSafety(exercise: exercise) }
                     Button {
                         withAnimation(.snappy) { showFull.toggle() }
                     } label: {
@@ -101,6 +102,18 @@ struct ExerciseDetailView: View {
                 Label("Ask the coach about this exercise", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity)
             }
             .buttonStyle(.soft)
+        }
+        if exercise.frames > 0 {
+            NavigationLink { CreditsView() } label: {
+                HStack {
+                    Text("Demo photos: Free Exercise DB (public domain)").font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Text("All credits").font(.caption.weight(.semibold)).foregroundStyle(Color.brand)
+                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(Color.brand)
+                }
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 4)
         }
     }
 

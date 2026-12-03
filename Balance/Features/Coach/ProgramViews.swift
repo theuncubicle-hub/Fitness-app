@@ -307,8 +307,7 @@ struct ExerciseCoachSections: View {
                     .card()
                 }
                 section("Stay safe", symbol: "shield", text: c.safety)
-                section("Make it easier", symbol: "hand.thumbsup", text: c.easier)
-                section("When to progress", symbol: "arrow.up.right", text: c.progress)
+                easierHarder(c)
                 let p = ProgramEngine.prescription(c, input: input)
                 let start = ProgramEngine.startingWeight(c, input: input)
                 VStack(alignment: .leading, spacing: 6) {
@@ -333,6 +332,31 @@ struct ExerciseCoachSections: View {
                     .card()
                 }
             }
+    }
+
+    @ViewBuilder
+    private func easierHarder(_ c: CoachExercise) -> some View {
+        let harderName = c.next.flatMap { ExerciseLibrary.shared.exercise($0)?.name }
+        if !c.easier.isEmpty || !c.progress.isEmpty || harderName != nil {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Easier · Harder", systemImage: "arrow.up.arrow.down").font(.headline)
+                if !c.easier.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("EASIER").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+                        Text(c.easier).font(.subheadline)
+                    }
+                }
+                if harderName != nil || !c.progress.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("HARDER").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+                        if let harderName { Text("Next step: \(harderName)").font(.subheadline.weight(.semibold)) }
+                        if !c.progress.isEmpty { Text(c.progress).font(.subheadline) }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+        }
     }
 
     @ViewBuilder

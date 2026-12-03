@@ -80,7 +80,7 @@ final class ExerciseLibrary {
 struct ExerciseAnimation: View {
     let exercise: ExerciseInfo
     var cornerRadius: CGFloat = Metrics.smallCorner
-    var interval: Double = 0.9
+    var interval: Double = 1.3
     @State private var showSecond = false
 
     var body: some View {
@@ -106,7 +106,7 @@ struct ExerciseAnimation: View {
             guard exercise.frames > 1 else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(interval))
-                withAnimation(.easeInOut(duration: 0.35)) { showSecond.toggle() }
+                withAnimation(.easeInOut(duration: 0.7)) { showSecond.toggle() }
             }
         }
     }
