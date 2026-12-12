@@ -291,9 +291,10 @@ struct AddFoodView: View {
         let found = await Task.detached { FoodDatabase.shared.searchGrouped(q) }.value
         let coffee = await Task.detached { CoffeeMenu.search(q) }.value
         let brands = await Task.detached { BarcodeDatabase.shared.search(q) }.value
+        let menus = await Task.detached { BarcodeDatabase.shared.searchMenus(q) }.value
         guard q == query else { return }
         brandResults = brands
-        restaurantResults = found.restaurants
+        restaurantResults = menus + found.restaurants
         basicResults = found.basics
         coffeeResults = coffee
     }

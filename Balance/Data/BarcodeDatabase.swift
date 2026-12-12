@@ -1,8 +1,8 @@
 import Foundation
 import SQLite3
 
-/// About 400,000 US grocery products from USDA Branded Foods, stored in the app.
-/// Scans are looked up here first, offline; nothing is sent anywhere.
+/// US grocery products from USDA Branded Foods and Open Food Facts, plus chain-restaurant menu items
+/// from NYC Health's MenuStat, all stored in the app. Scans and searches run here first, offline.
 final class BarcodeDatabase: @unchecked Sendable {
     static let shared = BarcodeDatabase()
     /// She can let Balance also ask Open Food Facts online when a code isn't in the built-in list.
@@ -75,6 +75,57 @@ final class BarcodeDatabase: @unchecked Sendable {
         while sqlite3_step(stmt) == SQLITE_ROW {
             let digits = String(sqlite3_column_int64(stmt, 11))
             if let d = Self.draft(from: stmt, digits: digits) { out.append(d) }
+        }
+        return out
+    }
+
+    /// Whether this copy has restaurant menu items (table r, from MenuStat).
+    private lazy var hasMenus: Bool = {
+        guard let db else { return false }
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, "SELECT 1 FROM sqlite_master WHERE name = 'rs'", -1, &stmt, nil) == SQLITE_OK else { return false }
+        return sqlite3_step(stmt) == SQLITE_ROW
+    }()
+
+    /// Chain-restaurant menu items matching every word she typed, as served (one item each).
+    func searchMenus(_ query: String, limit: Int = 20) -> [FoodDraft] {
+        let words = FoodSearch.normalize(query).split(separator: " ").map(String.init)
+            .filter { !$0.isEmpty && !FoodSearch.stopWords.contains($0) }
+        guard !words.isEmpty else { return [] }
+        let match = words.map { "\"" + $0.replacingOccurrences(of: "\"", with: "") + "\"*" }.joined(separator: " ")
+        lock.lock(); defer { lock.unlock() }
+        guard let db, hasMenus else { return [] }
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        let sql = """
+        SELECT r.id, r.restaurant, r.name, r.label, r.grams, r.kcal, r.p, r.c, r.f, r.fib, r.sug, r.na, r.year
+        FROM rs JOIN r ON r.id = rs.rowid WHERE rs MATCH ? ORDER BY bm25(rs, 3.0, 2.0) LIMIT ?
+        """
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        sqlite3_bind_text(stmt, 1, match, -1, transient)
+        sqlite3_bind_int(stmt, 2, Int32(limit))
+        var out: [FoodDraft] = []
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            func text(_ i: Int32) -> String { sqlite3_column_text(stmt, i).map { String(cString: $0) } ?? "" }
+            func real(_ i: Int32) -> Double? { sqlite3_column_type(stmt, i) == SQLITE_NULL ? nil : sqlite3_column_double(stmt, i) }
+            var unknown = Set<String>()
+            func value(_ i: Int32, _ key: String) -> Double {
+                if let v = real(i) { return v }
+                unknown.insert(key)
+                return 0
+            }
+            let year = Int(sqlite3_column_int(stmt, 12))
+            let grams = real(4)
+            let label = text(3).isEmpty ? "1 item" : text(3)
+            var draft = FoodDraft(key: "menu-\(sqlite3_column_int64(stmt, 0))", name: text(2),
+                                  brand: text(1) + (year > 0 ? " · \(year) menu" : ""), source: .usda,
+                                  baseLabel: label, baseGrams: grams, kcal: real(5) ?? 0,
+                                  protein: value(6, "protein"), carbs: value(7, "carbs"), fat: value(8, "fat"),
+                                  fiber: value(9, "fiber"), sugar: value(10, "sugar"), sodiumMg: value(11, "sodium"))
+            draft.unknown = unknown
+            out.append(draft)
         }
         return out
     }

@@ -420,7 +420,7 @@ struct BarcodeSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Text(count > 0 ? "\(count.formatted()) US grocery products from the USDA, stored on your iPhone. Scans work offline and nothing is sent anywhere."
+                Text(count > 0 ? "\(count.formatted()) US grocery products from the USDA and Open Food Facts, stored on your iPhone. Scans work offline and nothing is sent anywhere."
                      : "The built-in list isn't in this build. Scans use online lookup.")
                     .font(.subheadline)
             } header: { Text("Built-in barcode list") }

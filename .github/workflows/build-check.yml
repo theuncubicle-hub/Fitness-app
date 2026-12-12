@@ -39,15 +39,21 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Month (food data refreshes monthly)
+        id: month
+        run: echo "m=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
       - name: Restore barcode database
         id: cache
         uses: actions/cache@v4
         with:
           path: barcodes.sqlite
-          key: barcodes-${{ hashFiles('ci/build_barcodes.py') }}
+          key: barcodes-${{ hashFiles('ci/build_barcodes.py', 'ci/build_extra_foods.py') }}-${{ steps.month.outputs.m }}
       - name: Build barcode database (USDA Branded Foods)
         if: steps.cache.outputs.cache-hit != 'true'
         run: python3 ci/build_barcodes.py barcodes.sqlite
+      - name: Add Open Food Facts products and restaurant menus
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: python3 ci/build_extra_foods.py barcodes.sqlite
       - uses: actions/upload-artifact@v4
         with:
           name: barcodes

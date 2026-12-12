@@ -14,8 +14,10 @@ struct CreditsView: View {
                link: "https://github.com/yuhonas/free-exercise-db"),
         Credit(title: "Food nutrition data", detail: "USDA FoodData Central, including Branded Foods for barcodes. Public domain.",
                link: "https://fdc.nal.usda.gov"),
-        Credit(title: "Online barcode lookups", detail: "Open Food Facts contributors. Open Database License (ODbL).",
+        Credit(title: "Grocery products and online barcode lookups", detail: "Open Food Facts contributors. Open Database License (ODbL). The combined food list is rebuilt from the original sources by the open build script in Balance's public code.",
                link: "https://world.openfoodfacts.org"),
+        Credit(title: "Restaurant menu items", detail: "MenuStat, NYC Department of Health and Mental Hygiene, via NYC Open Data. Menus change, so each item shows the year it was recorded.",
+               link: "https://data.cityofnewyork.us/d/qgc5-ecnb"),
     ]
 
     var body: some View {
