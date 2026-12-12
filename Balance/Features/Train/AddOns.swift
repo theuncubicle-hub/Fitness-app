@@ -34,16 +34,17 @@ enum ExtraMoves {
             "Breathe in through your nose and let your belly and ribs expand.",
             "Breathe out slowly and gently draw your lower belly in and lift your pelvic floor.",
             "Relax completely, then repeat."]),
-        info("donkey-kick", "Donkey Kick", "body only", ["glutes"], ["hamstrings"], [
+        info("donkey-kick", "Donkey Kick", "body only", ["glutes"], ["hamstrings"], photo: "glute-kickback", [
             "Start on hands and knees.",
             "Keep the knee bent and press one foot up toward the ceiling, squeezing your glute.",
             "Don't arch your lower back. Lower with control.",
             "Do all reps, then switch sides."]),
     ]
 
-    private static func info(_ id: String, _ name: String, _ equipment: String, _ primary: [String], _ secondary: [String], _ steps: [String]) -> ExerciseInfo {
+    private static func info(_ id: String, _ name: String, _ equipment: String, _ primary: [String], _ secondary: [String],
+                             photo: String? = nil, _ steps: [String]) -> ExerciseInfo {
         ExerciseInfo(id: id, name: name, category: "strength", equipment: equipment, level: "beginner",
-                     primary: primary, secondary: secondary, steps: steps, frames: 0)
+                     primary: primary, secondary: secondary, steps: steps, frames: photo == nil ? 0 : 2, photoID: photo)
     }
 }
 

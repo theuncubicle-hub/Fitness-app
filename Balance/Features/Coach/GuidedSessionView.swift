@@ -89,18 +89,13 @@ struct GuidedSessionView: View {
     private func stepView(_ s: GuidedStep) -> some View {
         VStack(spacing: 16) {
             Text("\(index + 1) of \(steps.count)").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            Group {
-                if let ex = s.move.exercise {
-                    ExerciseAnimation(exercise: ex, cornerRadius: Metrics.corner, interval: 1.4)
-                } else {
-                    Image(systemName: s.move.symbol)
-                        .font(.system(size: 80, weight: .light))
-                        .foregroundStyle(Color.brand)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Color.brand.opacity(0.08), in: RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous))
-                }
+            // Only real demo photos are shown. A generic figure icon can look like a different stretch,
+            // so moves without a photo go straight to the name and steps.
+            if let ex = s.move.exercise {
+                ExerciseAnimation(exercise: ex, cornerRadius: Metrics.corner, interval: 1.4)
+                    .frame(height: 220)
+                    .accessibilityLabel("Demo photos of \(s.move.name)")
             }
-            .frame(height: 220)
 
             VStack(spacing: 4) {
                 Text(s.move.name).font(.title2.weight(.bold)).multilineTextAlignment(.center)

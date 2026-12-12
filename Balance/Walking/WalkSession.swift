@@ -444,15 +444,24 @@ struct WalkSessionView: View {
         GeometryReader { geo in
             let total = Double(model.program.totalSeconds)
             HStack(spacing: 3) {
+                let usable = geo.size.width - CGFloat(model.program.segments.count) * 3
                 ForEach(Array(model.program.segments.enumerated()), id: \.offset) { i, s in
-                    Capsule()
-                        .fill(i < model.index ? Color.white : i == model.index ? Color.white.opacity(0.9) : s.phase.color.opacity(0.95))
-                        .overlay(Capsule().strokeBorder(.white.opacity(i == model.index ? 0.9 : 0.35), lineWidth: i == model.index ? 2 : 1))
-                        .frame(width: max(4, (geo.size.width - CGFloat(model.program.segments.count) * 3) * Double(s.seconds) / total))
+                    segmentBar(i, s, width: max(4, usable * CGFloat(s.seconds) / CGFloat(max(1, total))))
                 }
             }
         }
         .frame(height: 10)
+    }
+
+    private func segmentBar(_ i: Int, _ s: WalkSegment, width: CGFloat) -> some View {
+        let current = i == model.index
+        let fill: Color = i < model.index ? .white : (current ? Color.white.opacity(0.9) : s.phase.color.opacity(0.95))
+        let border: Double = current ? 0.9 : 0.35
+        let line: CGFloat = current ? 2 : 1
+        return Capsule()
+            .fill(fill)
+            .overlay(Capsule().strokeBorder(Color.white.opacity(border), lineWidth: line))
+            .frame(width: width)
     }
 
     private var stats: some View {

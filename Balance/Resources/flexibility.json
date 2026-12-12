@@ -282,17 +282,19 @@
 },
 {
 "id": "hamstring-stretch",
-"name": "Hamstring stretch",
+"name": "Lying hamstring stretch",
 "kind": "static",
 "focus": [
 "hamstrings"
 ],
 "seconds": 30,
 "steps": [
-"Put one heel on a low step or bench, leg straight.",
-"Hinge forward from your hips with a flat back until you feel a stretch."
+"Lie on your back with both knees bent.",
+"Loop a towel or band around one foot and straighten that leg toward the ceiling.",
+"Gently pull until you feel a stretch in the back of your thigh. Keep your hips on the floor.",
+"Hold, breathing slowly, then switch legs."
 ],
-"image": null,
+"image": "hamstring-stretch",
 "symbol": "figure.flexibility",
 "sides": true,
 "level": 1,
@@ -303,18 +305,19 @@
 },
 {
 "id": "quad-stretch",
-"name": "Standing quad stretch",
+"name": "Side-lying quad stretch",
 "kind": "static",
 "focus": [
 "quads"
 ],
 "seconds": 30,
 "steps": [
-"Hold a wall for balance.",
-"Pull one heel toward your glutes.",
-"Keep your knees together."
+"Lie on your side with your head resting on your lower arm.",
+"Bend your top knee and hold that ankle with your top hand.",
+"Gently pull your heel toward your seat and press your hip forward until you feel the front of your thigh stretch.",
+"Hold, then roll over and switch sides."
 ],
-"image": null,
+"image": "on-your-side-quad-stretch",
 "symbol": "figure.flexibility",
 "sides": true,
 "level": 1,
@@ -372,7 +375,7 @@
 },
 {
 "id": "chest-and-front-of-shoulder-stretch",
-"name": "Doorway chest stretch",
+"name": "Wall chest stretch",
 "kind": "static",
 "focus": [
 "chest",
@@ -380,10 +383,12 @@
 ],
 "seconds": 30,
 "steps": [
-"Place your forearm on a doorframe.",
-"Gently turn your body away until you feel the stretch."
+"Stand beside a wall and place your palm and forearm on it at shoulder height.",
+"Slowly turn your body away from the wall until you feel a stretch across your chest and the front of your shoulder.",
+"Keep your shoulder relaxed and down.",
+"Hold, then switch arms."
 ],
-"image": null,
+"image": "one-arm-against-wall",
 "symbol": "figure.flexibility",
 "sides": true,
 "level": 1,
@@ -452,7 +457,7 @@
 "Sit on a chair and cross one ankle over the other knee.",
 "Lean forward with a flat back."
 ],
-"image": "seated-glute",
+"image": null,
 "symbol": "figure.flexibility",
 "sides": true,
 "level": 1,
@@ -970,7 +975,7 @@
 "Bring one knee across your body toward the floor.",
 "Open your arms and look the other way if comfortable."
 ],
-"image": "lying-crossover",
+"image": null,
 "symbol": "figure.flexibility",
 "sides": true,
 "level": 1,
