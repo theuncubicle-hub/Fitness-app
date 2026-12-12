@@ -41,7 +41,46 @@ final class BarcodeDatabase: @unchecked Sendable {
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
         sqlite3_bind_int64(stmt, 1, number)
         guard sqlite3_step(stmt) == SQLITE_ROW else { return nil }
+        return Self.draft(from: stmt, digits: digits)
+    }
 
+    /// Whether this copy of the list has the name index (older builds only had barcodes).
+    private lazy var hasNameIndex: Bool = {
+        guard let db else { return false }
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, "SELECT 1 FROM sqlite_master WHERE name = 's'", -1, &stmt, nil) == SQLITE_OK else { return false }
+        return sqlite3_step(stmt) == SQLITE_ROW
+    }()
+
+    /// Grocery products whose name or brand matches every word she typed (the last word can be partial).
+    func search(_ query: String, limit: Int = 25) -> [FoodDraft] {
+        let words = FoodSearch.normalize(query).split(separator: " ").map(String.init)
+            .filter { !$0.isEmpty && !FoodSearch.stopWords.contains($0) }
+        guard !words.isEmpty else { return [] }
+        let match = words.map { "\"" + $0.replacingOccurrences(of: "\"", with: "") + "\"*" }.joined(separator: " ")
+        lock.lock(); defer { lock.unlock() }
+        guard let db, hasNameIndex else { return [] }
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        let sql = """
+        SELECT b.name, b.brand, b.label, b.grams, b.kcal, b.p, b.c, b.f, b.fib, b.sug, b.na, b.upc
+        FROM s JOIN b ON b.upc = s.rowid WHERE s MATCH ? ORDER BY bm25(s, 3.0, 1.0) LIMIT ?
+        """
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        sqlite3_bind_text(stmt, 1, match, -1, transient)
+        sqlite3_bind_int(stmt, 2, Int32(limit))
+        var out: [FoodDraft] = []
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            let digits = String(sqlite3_column_int64(stmt, 11))
+            if let d = Self.draft(from: stmt, digits: digits) { out.append(d) }
+        }
+        return out
+    }
+
+    /// Turns one row (name, brand, label, grams, kcal, p, c, f, fib, sug, na) into a food, serving first.
+    private static func draft(from stmt: OpaquePointer?, digits: String) -> FoodDraft? {
         func text(_ i: Int32) -> String { sqlite3_column_text(stmt, i).map { String(cString: $0) } ?? "" }
         func real(_ i: Int32) -> Double? { sqlite3_column_type(stmt, i) == SQLITE_NULL ? nil : sqlite3_column_double(stmt, i) }
 

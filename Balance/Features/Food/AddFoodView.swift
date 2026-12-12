@@ -12,6 +12,8 @@ struct AddFoodView: View {
     @State private var query = ""
     @State private var restaurantResults: [FoodDraft] = []
     @State private var basicResults: [FoodDraft] = []
+    /// Name matches from the ~400,000 built-in grocery products.
+    @State private var brandResults: [FoodDraft] = []
     @State private var coffeeResults: [CoffeeMenu.Hit] = []
     @State private var showCoffee = false
     @State private var showDrinks = false
@@ -87,10 +89,13 @@ struct AddFoodView: View {
                     Section(database.isLoaded ? "Basic foods" : "Loading foods…") {
                         ForEach(basicResults) { food in row(food, saved: nil) }
                     }
+                    if !brandResults.isEmpty {
+                        Section("Grocery products") { ForEach(brandResults) { food in row(food, saved: nil) } }
+                    }
                     Section {
                         describeRow
                     } footer: {
-                        if database.isLoaded && basicResults.isEmpty && restaurantResults.isEmpty && mine.isEmpty && coffeeResults.isEmpty {
+                        if database.isLoaded && basicResults.isEmpty && restaurantResults.isEmpty && brandResults.isEmpty && mine.isEmpty && coffeeResults.isEmpty {
                             Text("No matches in the food lists. Describe it and get an estimate, or create it yourself.")
                         }
                     }
@@ -280,12 +285,14 @@ struct AddFoodView: View {
     private func runSearch() async {
         let q = query
         guard !q.trimmingCharacters(in: .whitespaces).isEmpty else {
-            restaurantResults = []; basicResults = []; coffeeResults = []
+            restaurantResults = []; basicResults = []; coffeeResults = []; brandResults = []
             return
         }
         let found = await Task.detached { FoodDatabase.shared.searchGrouped(q) }.value
         let coffee = await Task.detached { CoffeeMenu.search(q) }.value
+        let brands = await Task.detached { BarcodeDatabase.shared.search(q) }.value
         guard q == query else { return }
+        brandResults = brands
         restaurantResults = found.restaurants
         basicResults = found.basics
         coffeeResults = coffee

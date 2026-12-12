@@ -4,6 +4,8 @@
 Usage:
   python3 ci/build_barcodes.py <output barcodes.sqlite> [local branded csv zip]
 
+Table s: full-text search over b.name and b.brand (FTS5), so products can be found by name too.
+
 Table b (one row per barcode, newest record wins):
   upc    INTEGER PRIMARY KEY  -- digits of the barcode as a number (leading zeros dropped, so UPC-A and EAN-13 match)
   name   TEXT, brand TEXT
@@ -159,6 +161,12 @@ def main():
         vals = [None if v is None else round(v, 2) for v in vals]
         batch.append((upc, names[fid], brand, label or None, grams, *vals))
     db.executemany("INSERT INTO b VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", batch)
+    db.commit()
+    # Name search: a full-text index over product name and brand, pointing back at table b.
+    db.execute("CREATE VIRTUAL TABLE s USING fts5(name, brand, content='b', content_rowid='upc',"
+               " tokenize='porter unicode61 remove_diacritics 2')")
+    db.execute("INSERT INTO s(s) VALUES('rebuild')")
+    db.execute("INSERT INTO s(s) VALUES('optimize')")
     db.commit()
     db.execute("VACUUM")
     db.close()
