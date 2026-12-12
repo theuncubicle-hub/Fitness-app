@@ -16,6 +16,10 @@ on:
         type: choice
         options: [macos-26, macos-15, macos-15-intel]
         default: macos-26
+      notes:
+        description: What to Test notes for testers (optional)
+        required: false
+        default: ""
 
 jobs:
   # Fail fast: a 1-minute syntax check on a cheap Linux machine before any Mac time is spent.
@@ -170,3 +174,19 @@ jobs:
       - name: Remove key
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"
+
+  # Adds the new build to the Family tester group and submits it for beta review.
+  family:
+    needs: testflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pyjwt cryptography requests
+      - name: Add to Family group
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          WHAT_TO_TEST: ${{ inputs.notes }}
+        run: python3 ci/add_to_family.py
