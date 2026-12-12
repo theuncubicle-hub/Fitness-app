@@ -207,5 +207,7 @@ struct ChatTopic: Identifiable {
     let id = UUID()
     let question: String?
     let exercise: ExerciseInfo?
+    /// What she's doing with this exercise right now (sets, reps, each side).
+    var detail: String? = nil
 }
 

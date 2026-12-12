@@ -41,7 +41,7 @@ struct ActiveWorkoutView: View {
                                       metric: profile.usesMetric,
                                       superset: supersetInfo(i, ordered),
                                       showInfo: { infoFor = $0 },
-                                      askCoach: { chatTopic = ChatTopic(question: nil, exercise: $0) },
+                                      askCoach: { chatTopic = ChatTopic(question: nil, exercise: $0, detail: CoachContext.workoutDetail(exercise, workoutName: workout.name)) },
                                       remove: { context.delete(exercise) },
                                       move: { move(i, by: $0, ordered) },
                                       swap: { swapping = exercise },
@@ -119,7 +119,7 @@ struct ActiveWorkoutView: View {
                 NavigationStack { ExerciseDetailView(exercise: e, metric: profile.usesMetric, showsHistory: true, duringWorkout: true) }
             }
             .sheet(item: $chatTopic) { t in
-                CoachChatView(profile: profile, focus: t.exercise, starter: t.question)
+                CoachChatView(profile: profile, focus: t.exercise, starter: t.question, detail: t.detail)
             }
             .fullScreenCover(item: $guided, onDismiss: { UIApplication.shared.isIdleTimerDisabled = true }) { g in
                 GuidedSessionView(title: g.warmUp ? "Warm-up" : "Cool-down", steps: g.steps) {
@@ -355,9 +355,10 @@ struct ExerciseBlock: View {
     private let supersetColor = Color(red: 0.48, green: 0.31, blue: 0.66)
 
     private var targetText: String? {
-        guard exercise.repHigh > 0 else { return nil }
         let timed = CoachLibrary.shared.exercise(exercise.exerciseID)?.isTimed == true
-        return "Target: \(exercise.repLow)–\(exercise.repHigh) \(timed ? "seconds" : "reps") per set"
+        let perSide = ExerciseSides.isPerSide(id: exercise.exerciseID, name: exercise.name)
+        guard exercise.repHigh > 0 || perSide, let reps = ExerciseSides.repText(exercise) else { return nil }
+        return "Target: \(reps) \(timed ? "seconds" : "reps")\(perSide ? " on each side" : "") per set"
     }
 
     var body: some View {

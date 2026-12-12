@@ -8,6 +8,8 @@ struct CoachChatView: View {
     @Bindable var profile: UserProfile
     var focus: ExerciseInfo? = nil
     var starter: String? = nil
+    /// What she's doing with the focus exercise right now (sets, reps, each side).
+    var detail: String? = nil
     /// Shown as the Coach tab (no Close button, portrait header).
     var asTab = false
     @Environment(\.modelContext) private var context
@@ -386,6 +388,7 @@ struct CoachChatView: View {
         }
         chat.configure(context: CoachContext.summary(profile: profile, input: input, plan: plan, targets: targets,
                                                  eatenKcal: eaten, eatenProtein: protein, focusExercise: focus))
+        chat.focusNote = focus.map { CoachContext.focusNote($0, detail: detail) } ?? ""
         chat.assessment = profile.assessment
         chat.memories = memories.map(\.text)
         chat.style = settings.styleInstructions(name: profile.name)

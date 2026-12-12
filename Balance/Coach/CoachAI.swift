@@ -47,6 +47,8 @@ final class CoachChat {
     @ObservationIgnored var assessment: Assessment?
     @ObservationIgnored var memories: [String] = []
     @ObservationIgnored var style = ""
+    /// The exercise she opened the chat from. Added to every question so the answer stays on it.
+    @ObservationIgnored var focusNote = ""
     /// Saves each new message (the chat log lives on the phone until she clears it).
     @ObservationIgnored var persist: (ChatMessage) -> Void = { _ in }
 
@@ -127,6 +129,7 @@ final class CoachChat {
         case .ask(let limits):
             var prompt = limits.isEmpty ? trimmed : trimmed + "\n\n(Safety limits for your answer: " + limits.map(\.instruction).joined(separator: " ") + ")"
             if repliedToday { prompt += "\n\n(You've already talked today: answer directly with no greeting and no introduction.)" }
+            if !focusNote.isEmpty { prompt += "\n\n(" + focusNote + ")" }
             if status == .available, var reply = await askModel(prompt) {
                 // Independent check: if the reply still breaks a limit, ask once more, then remove those lines.
                 var bad = CoachSafety.violations(in: reply, limits: limits)
@@ -243,9 +246,19 @@ enum CoachContext {
             lines.append("They are asking about: \(ex.name).")
             if let c = CoachLibrary.shared.exercise(ex.id) {
                 lines.append("Setup: \(c.setup) \(c.adjust) Position: \(c.position) Common mistakes: \(c.mistakes.joined(separator: "; ")).")
+            } else if !ex.steps.isEmpty {
+                lines.append("How to do it: \(ex.steps.joined(separator: " "))")
             }
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// Keeps every answer about the exercise she opened the chat from.
+    static func focusNote(_ ex: ExerciseInfo, detail: String?) -> String {
+        var note = "This question is about \(ex.name)."
+        if let detail, !detail.isEmpty { note += " " + detail }
+        note += " Answer exactly what they asked about \(ex.name) in your first sentence, in plain words (for example, yes or no, a number, or which side). Then add at most two short tips if they help. Don't just repeat the exercise steps back to them, and don't talk about other exercises, dumbbells or equipment unless they ask. If they ask a follow-up, answer the follow-up directly."
+        return note
     }
 
     /// Answers common questions from the app's own rules when on-device AI isn't available.
@@ -253,6 +266,12 @@ enum CoachContext {
                                suggestions: [NutritionCoach.Suggestion]) -> String {
         let q = question.lowercased()
         let coachEx = focus.flatMap { CoachLibrary.shared.exercise($0.id) }
+        if let f = focus, ["each side", "per side", "both sides", "each leg", "each arm", "per leg", "per arm", "total", "in all"].contains(where: { q.contains($0) }) {
+            if ExerciseSides.isPerSide(id: f.id, name: f.name) {
+                return "Do the reps on each side. For example, if it says 8 reps, do 8 on one side and 8 on the other (or alternate sides), so 16 moves in all for that set."
+            }
+            return "Count every rep once. Both sides work together on \(f.name), so 8 reps means 8 moves in all."
+        }
         if let c = coachEx {
             if q.contains("adjust") || q.contains("set up") || q.contains("setup") || q.contains("seat") || q.contains("machine") {
                 return [c.setup, c.adjust, c.position].filter { !$0.isEmpty }.joined(separator: " ")
