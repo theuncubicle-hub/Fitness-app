@@ -36,24 +36,30 @@ def call(method, path, **kw):
 
 def main():
     app_id = call("GET", "/apps", params={"filter[bundleId]": BUNDLE})["data"][0]["id"]
+    groups = call("GET", f"/apps/{app_id}/betaGroups")["data"]
+    family = next((g for g in groups if g["attributes"]["name"] == GROUP), None)
+    if not family:
+        sys.exit(f"no tester group named {GROUP}")
+    in_family = {b["id"] for b in call("GET", f"/betaGroups/{family['id']}/builds", params={"limit": 200})["data"]}
     started = time.time()
     build = None
-    # The upload just finished; wait for the new build to appear and finish processing (up to 45 min).
+    # Wait for the newest build that isn't in Family yet to appear and finish processing (up to 45 min).
     while time.time() - started < 45 * 60:
         builds = call("GET", "/builds", params={"filter[app]": app_id, "sort": "-uploadedDate", "limit": 1})["data"]
-        if builds:
+        if builds and builds[0]["id"] not in in_family:
             b = builds[0]
             state = b["attributes"].get("processingState")
-            uploaded = b["attributes"].get("uploadedDate", "")
-            print("newest build", b["attributes"].get("version"), state, uploaded)
+            print("newest build", b["attributes"].get("version"), state)
             if state == "VALID":
                 build = b
                 break
             if state in ("FAILED", "INVALID"):
                 sys.exit("build processing failed")
+        else:
+            print("waiting for the new build to show up")
         time.sleep(60)
     if not build:
-        sys.exit("build did not finish processing in time")
+        sys.exit("no new build finished processing in time")
 
     notes = (os.environ.get("WHAT_TO_TEST") or "").strip()
     if notes:
@@ -67,17 +73,16 @@ def main():
                 "type": "betaBuildLocalizations", "attributes": {"locale": "en-US", "whatsNew": notes},
                 "relationships": {"build": {"data": {"type": "builds", "id": build["id"]}}}}})
 
-    groups = call("GET", f"/apps/{app_id}/betaGroups")["data"]
-    family = next((g for g in groups if g["attributes"]["name"] == GROUP), None)
-    if not family:
-        sys.exit(f"no tester group named {GROUP}")
     call("POST", f"/betaGroups/{family['id']}/relationships/builds",
          json={"data": [{"type": "builds", "id": build["id"]}]})
     print("added build", build["attributes"].get("version"), "to", GROUP)
-    call("POST", "/betaAppReviewSubmissions",
-         json={"data": {"type": "betaAppReviewSubmissions",
-                        "relationships": {"build": {"data": {"type": "builds", "id": build["id"]}}}}})
-    print("submitted for TestFlight beta review")
+    r = session().post(API + "/betaAppReviewSubmissions", timeout=30, json={"data": {
+        "type": "betaAppReviewSubmissions", "relationships": {"build": {"data": {"type": "builds", "id": build["id"]}}}}})
+    if r.status_code < 300:
+        print("submitted for TestFlight beta review")
+    else:
+        # Usually "already submitted" or auto-approved; the build is in the group either way.
+        print("beta review submission not needed or not accepted:", r.status_code, r.text[:200])
 
 
 if __name__ == "__main__":

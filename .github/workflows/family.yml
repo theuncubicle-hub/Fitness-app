@@ -1,0 +1,26 @@
+# Adds the newest TestFlight build to the Family tester group (if it isn't there yet).
+# Runs automatically at the end of "Send to TestFlight"; run by hand only to retry.
+name: Add newest build to Family
+
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: What to Test notes (optional)
+        required: false
+        default: ""
+
+jobs:
+  family:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pyjwt cryptography requests
+      - name: Add to Family group
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          WHAT_TO_TEST: ${{ inputs.notes }}
+        run: python3 ci/add_to_family.py
