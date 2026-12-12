@@ -87,10 +87,15 @@ def plausible(kcal, p, c, f):
 
 # --- Open Food Facts ---------------------------------------------------------
 
-def add_off(db, path):
+def ensure_src(db):
     cols = {r[1] for r in db.execute("PRAGMA table_info(b)")}
     if "src" not in cols:
         db.execute("ALTER TABLE b ADD COLUMN src TEXT")
+    db.execute("UPDATE b SET src = 'usda' WHERE src IS NULL")
+    db.commit()
+
+
+def add_off(db, path):
     existing = set(r[0] for r in db.execute("SELECT upc FROM b"))
     print("USDA products:", len(existing))
     added = 0
@@ -201,6 +206,7 @@ def main():
     off = sys.argv[2] if len(sys.argv) > 2 else None
     menu = sys.argv[3] if len(sys.argv) > 3 else None
     db = sqlite3.connect(out)
+    ensure_src(db)  # the app reads this column, so it must exist even if a download fails
     if not off:
         off = download(OFF_URLS, "/tmp/off.csv.gz")
     if off:

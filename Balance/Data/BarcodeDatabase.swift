@@ -37,12 +37,21 @@ final class BarcodeDatabase: @unchecked Sendable {
         guard let db else { return nil }
         var stmt: OpaquePointer?
         defer { sqlite3_finalize(stmt) }
-        let sql = "SELECT name, brand, label, grams, kcal, p, c, f, fib, sug, na FROM b WHERE upc = ?"
+        let sql = "SELECT name, brand, label, grams, kcal, p, c, f, fib, sug, na, upc, \(srcColumn) FROM b WHERE upc = ?"
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
         sqlite3_bind_int64(stmt, 1, number)
         guard sqlite3_step(stmt) == SQLITE_ROW else { return nil }
         return Self.draft(from: stmt, digits: digits)
     }
+
+    /// "b.src" when the list records where each product came from, else a stand-in so older lists still work.
+    private lazy var srcColumn: String = {
+        guard let db else { return "'usda'" }
+        var stmt: OpaquePointer?
+        defer { sqlite3_finalize(stmt) }
+        guard sqlite3_prepare_v2(db, "SELECT src FROM b LIMIT 1", -1, &stmt, nil) == SQLITE_OK else { return "'usda'" }
+        return "b.src"
+    }()
 
     /// Whether this copy of the list has the name index (older builds only had barcodes).
     private lazy var hasNameIndex: Bool = {
@@ -64,7 +73,7 @@ final class BarcodeDatabase: @unchecked Sendable {
         var stmt: OpaquePointer?
         defer { sqlite3_finalize(stmt) }
         let sql = """
-        SELECT b.name, b.brand, b.label, b.grams, b.kcal, b.p, b.c, b.f, b.fib, b.sug, b.na, b.upc
+        SELECT b.name, b.brand, b.label, b.grams, b.kcal, b.p, b.c, b.f, b.fib, b.sug, b.na, b.upc, \(srcColumn)
         FROM s JOIN b ON b.upc = s.rowid WHERE s MATCH ? ORDER BY bm25(s, 3.0, 1.0) LIMIT ?
         """
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
@@ -149,7 +158,8 @@ final class BarcodeDatabase: @unchecked Sendable {
             let label = text(2)
             portions.append(Portion(label: label.isEmpty ? "1 serving (\(grams.clean) g)" : "1 serving · \(label)", grams: grams))
         }
-        var draft = FoodDraft(key: "upc-\(digits)", name: text(0).isEmpty ? "Scanned food" : text(0), brand: text(1), source: .barcode,
+        let fromOFF = text(12) == "off"
+        var draft = FoodDraft(key: (fromOFF ? "off-" : "upc-") + digits, name: text(0).isEmpty ? "Scanned food" : text(0), brand: text(1), source: .barcode,
                               barcode: digits, baseLabel: "100 g", baseGrams: 100, kcal: kcal, protein: protein, carbs: carbs,
                               fat: fat, fiber: fiber, sugar: sugar, sodiumMg: sodium, portions: portions)
         draft.unknown = unknown

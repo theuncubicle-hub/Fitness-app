@@ -14,6 +14,7 @@ struct FoodDetailView: View {
 
     @Environment(\.modelContext) private var context
     @State private var showLabelScan = false
+    @State private var showTypeIn = false
     @Environment(\.dismiss) private var dismiss
     @State private var option: ServingOption
     @State private var amount: Double
@@ -181,24 +182,43 @@ struct FoodDetailView: View {
             }
             if food.key.hasPrefix("upc-") {
                 Text("Source: USDA Branded Foods (from the product's label, stored on your iPhone)").font(.caption2).foregroundStyle(.tertiary).padding(.top, 8)
+            } else if food.key.hasPrefix("off-") {
+                Text("Source: Open Food Facts (shared database stored on your iPhone; numbers can be wrong)").font(.caption2).foregroundStyle(.tertiary).padding(.top, 8)
+            } else if food.key.hasPrefix("menu-") {
+                Text("Source: MenuStat, NYC Health (restaurant's published nutrition for the year shown; recipes change)").font(.caption2).foregroundStyle(.tertiary).padding(.top, 8)
             } else if food.source == .usda {
                 Text("Source: USDA FoodData Central").font(.caption2).foregroundStyle(.tertiary).padding(.top, 8)
             } else if food.source == .barcode {
                 Text("Source: Open Food Facts (shared online database; numbers can be wrong)").font(.caption2).foregroundStyle(.tertiary).padding(.top, 8)
             }
-            if onReplace != nil && food.source != .usda {
-                Button {
-                    showLabelScan = true
-                } label: {
-                    Label("Numbers look off? Scan the label", systemImage: "doc.text.viewfinder").font(.subheadline.weight(.semibold))
-                }
-                .padding(.top, 10)
-                .sheet(isPresented: $showLabelScan) {
-                    LabelScanView(prefill: food, barcode: food.barcode) { draft in
-                        showLabelScan = false
-                        onReplace?(draft)
+            if onReplace != nil {
+                Text("Numbers look off?").font(.subheadline.weight(.semibold)).padding(.top, 12)
+                HStack(spacing: 10) {
+                    if food.source != .usda || food.key.hasPrefix("menu-") {
+                        Button { showLabelScan = true } label: {
+                            Label("Scan the label", systemImage: "doc.text.viewfinder").font(.subheadline.weight(.semibold))
+                        }
+                        .buttonStyle(.soft)
                     }
+                    Button { showTypeIn = true } label: {
+                        Label("Type in the numbers", systemImage: "square.and.pencil").font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.soft)
                 }
+                Text("Use the label, or nutrition facts from the restaurant's website. Your version is saved to My Foods.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .sheet(isPresented: $showLabelScan) {
+                        LabelScanView(prefill: food, barcode: food.barcode) { draft in
+                            showLabelScan = false
+                            onReplace?(draft)
+                        }
+                    }
+                    .sheet(isPresented: $showTypeIn) {
+                        CreateFoodView(initialName: food.name, barcode: food.barcode, prefill: food) { draft in
+                            showTypeIn = false
+                            onReplace?(draft)
+                        }
+                    }
             }
         }
         .card(padding: 14)

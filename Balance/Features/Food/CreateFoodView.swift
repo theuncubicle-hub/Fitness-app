@@ -5,6 +5,8 @@ import SwiftUI
 struct CreateFoodView: View {
     var initialName: String
     var barcode: String? = nil
+    /// Starts from an existing food so she only fixes the numbers that are wrong.
+    var prefill: FoodDraft? = nil
     var onCreated: (FoodDraft) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
@@ -50,7 +52,7 @@ struct CreateFoodView: View {
             }
             .scrollContentBackground(.hidden)
             .screenBackground()
-            .navigationTitle("New food")
+            .navigationTitle(prefill == nil ? "New food" : "Fix the numbers")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -60,7 +62,15 @@ struct CreateFoodView: View {
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || kcal <= 0)
                 }
             }
-            .onAppear { if name.isEmpty { name = initialName.capitalized } }
+            .onAppear {
+                if let f = prefill, name.isEmpty {
+                    name = f.name; brand = f.brand.replacingOccurrences(of: #" · \d{4} menu$"#, with: "", options: .regularExpression)
+                    servingLabel = f.baseLabel; servingGrams = f.baseGrams ?? 0
+                    kcal = f.kcal.rounded(); protein = f.protein; carbs = f.carbs; fat = f.fat
+                    fiber = f.fiber; sugar = f.sugar; sodium = f.sodiumMg
+                }
+                if name.isEmpty { name = initialName.capitalized }
+            }
         }
     }
 
