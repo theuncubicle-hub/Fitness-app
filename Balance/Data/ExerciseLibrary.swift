@@ -19,6 +19,14 @@ struct ExerciseInfo: Identifiable, Hashable, Decodable {
     var primaryMuscle: String { primary.first?.capitalized ?? "Other" }
     var equipmentLabel: String { equipment.capitalized }
     var isCustom: Bool { id.hasPrefix("custom-") }
+    /// The demo shows a second person helping (partner stretches and partner drills).
+    var needsPartner: Bool { Self.partnerIDs.contains(id) }
+    static let partnerIDs: Set<String> = [
+        "adductor-groin", "behind-head-chest-stretch", "floor-glute-ham-raise", "hyperextensions-with-no-hyperextension-bench",
+        "lying-bent-leg-groin", "lying-crossover", "lying-glute", "lying-hamstring", "lying-prone-quadriceps",
+        "medicine-ball-chest-pass", "medicine-ball-full-twist", "overhead-lat", "overhead-triceps", "prone-manual-hamstring",
+        "seated-biceps", "seated-front-deltoid", "seated-glute", "seated-hamstring", "standing-towel-triceps-extension",
+    ]
     /// Cardio and stretches are logged by time/reps without weight by default.
     var usesWeight: Bool { !["body only", "bands", "foam roll", "other"].contains(equipment) || category == "powerlifting" }
 
@@ -88,6 +96,12 @@ struct ExerciseAnimation: View {
         ZStack {
             Color.white
             if let first = lib.image(exercise, frame: 0) {
+                // A soft, blurred copy fills the frame so tall or extra-wide photos sit in the same
+                // shape as the rest instead of a narrow strip with empty sides.
+                Image(uiImage: first).resizable().scaledToFill()
+                    .blur(radius: 22).opacity(0.55)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+                    .accessibilityHidden(true)
                 Image(uiImage: first).resizable().scaledToFit()
                 if let second = lib.image(exercise, frame: 1) {
                     Image(uiImage: second).resizable().scaledToFit()

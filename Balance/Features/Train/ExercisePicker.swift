@@ -188,7 +188,7 @@ struct ExerciseBrowser<Accessory: View>: View {
                         if favorites.contains(e.id) { Image(systemName: "star.fill").font(.caption2).foregroundStyle(.orange) }
                     }
                     Text(ActivityCatalog.isTimeBased(e) ? "\(e.category.capitalized) · time\(ActivityCatalog.tracksDistance(e.id) ? " and distance" : "")"
-                         : "\(e.primaryMuscle) · \(e.equipmentLabel)")
+                         : "\(e.primaryMuscle) · \(e.equipmentLabel)\(e.needsPartner ? " · Needs a partner" : "")")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 4)

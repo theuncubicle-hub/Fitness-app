@@ -30,6 +30,11 @@ struct ExerciseDetailView: View {
                     HStack(spacing: 6) {
                         Chip(text: exercise.equipmentLabel)
                         if !exercise.level.isEmpty { Chip(text: exercise.level.capitalized) }
+                        if exercise.needsPartner { Chip(text: "Needs a partner") }
+                    }
+                    if exercise.needsPartner {
+                        Label("This one is done with a partner helping, as in the photos. Ask someone to assist, or pick a solo version.",
+                              systemImage: "person.2").font(.footnote).foregroundStyle(.secondary)
                     }
                 }
 
